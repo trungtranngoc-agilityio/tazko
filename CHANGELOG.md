@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- Card details: `GET .../cards/{id}` returns the card with its `description`; `PATCH .../cards/{id}` also takes `description` (rich text, cleaned on the server to an allow-list of formatting and web links, at most 20000 characters), `due_at` (with an offset; returned in UTC), `done` and `cover_color` (a colour key); null clears the due date and the cover. An archived card changes only as it is restored.
 - On the board, owners and members drag cards within and across lists and drag lists by their header; a dashed slot shows where it lands, and a refused move puts it back and says why.
 - On the board, the access chip says who sees it; project owners restrict it to chosen members there or from the board menu, or open it to the whole project again.
 - On the board, anyone who opens it stars it, and owners and members close it from the board menu; it then stays open read-only with Reopen.
