@@ -71,7 +71,7 @@ const LISTS = [
   list(12, "Done"),
 ];
 
-type Routes = Record<string, Reply | ((body: unknown) => Reply | Promise<Reply>)>;
+type Routes = Record<string, Reply | "hang" | ((body: unknown) => Reply | Promise<Reply>)>;
 
 function signedIn(routes: Routes = {}): Call[] {
   return fakeApi({
@@ -727,6 +727,197 @@ describe("board actions", () => {
   });
 });
 
+describe("drag and drop", () => {
+  const moved = (id: number, listId: number, rank: string) => ({
+    status: 200,
+    body: { ...card(id, listId, id === 101 ? "Write the brief" : "Pick a date"), rank },
+  });
+  const titles = (name: string) =>
+    within(column(name))
+      .queryAllByRole("article")
+      .map((a) => a.textContent);
+  const order = () => screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+
+  it("a member drags a card under another in its list", async () => {
+    const calls = signedIn({ [`PUT ${B}/cards/101/position`]: moved(101, 11, "a2") });
+    show();
+    await laidOut();
+
+    drag(tile("Write the brief"), tile("Pick a date"), { clientY: 70 });
+
+    expect(titles("To do")).toEqual(["Pick a date", "Write the brief"]);
+    await waitFor(() =>
+      expect(writes(calls).map((c) => [c.method, c.path, c.body])).toEqual([
+        ["PUT", `${B}/cards/101/position`, { list_id: 11, after_id: 102 }],
+      ]),
+    );
+  });
+
+  it("a member drags a card into another list", async () => {
+    const calls = signedIn({ [`PUT ${B}/cards/102/position`]: moved(102, 12, "a") });
+    show();
+    await laidOut();
+
+    drag(tile("Pick a date"), column("Done"), { clientY: 10 });
+
+    expect(titles("To do")).toEqual(["Write the brief"]);
+    expect(titles("Done")).toEqual(["Pick a date"]);
+    expect(within(column("Done")).getByText("1")).toBeVisible();
+    await waitFor(() =>
+      expect(writes(calls).map((c) => c.body)).toEqual([{ list_id: 12, after_id: null }]),
+    );
+  });
+
+  it("a card dropped where it was sends nothing", async () => {
+    const calls = signedIn();
+    show();
+    await laidOut();
+
+    drag(tile("Write the brief"), tile("Pick a date"), { clientY: 45 });
+    drag(tile("Pick a date"), column("To do"), { clientY: 200 });
+
+    expect(titles("To do")).toEqual(["Write the brief", "Pick a date"]);
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("a member drags a list before another", async () => {
+    const calls = signedIn({
+      [`PUT ${B}/lists/12/position`]: { status: 200, body: { ...LISTS[1], rank: "a" } },
+    });
+    show();
+    await laidOut();
+
+    drag(handle("Done"), column("To do"), { clientX: 10 });
+
+    expect(order()).toEqual(["Done", "To do"]);
+    await waitFor(() =>
+      expect(writes(calls).map((c) => [c.method, c.path, c.body])).toEqual([
+        ["PUT", `${B}/lists/12/position`, { after_id: null }],
+      ]),
+    );
+  });
+
+  it("a list move loads the board again, and nothing drags until it has", async () => {
+    let loads = 0;
+    const calls = signedIn({
+      [`GET ${B}/lists`]: () => {
+        loads += 1;
+        // The second load never answers, so the screen stays mid-reload.
+        return loads === 1 ? { status: 200, body: LISTS } : new Promise<Reply>(() => {});
+      },
+      [`PUT ${B}/lists/12/position`]: { status: 200, body: { ...LISTS[1], rank: "a" } },
+    });
+    show();
+    await laidOut();
+
+    drag(handle("Done"), column("To do"), { clientX: 10 });
+
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "GET" && c.path === `${B}/lists`)).toHaveLength(2),
+    );
+    expect(tile("Write the brief")).toHaveAttribute("draggable", "false");
+    expect(handle("To do")).toHaveAttribute("draggable", "false");
+  });
+
+  it("a refused list move says why and puts the list back", async () => {
+    signedIn({
+      [`PUT ${B}/lists/12/position`]: { status: 409, body: apiError("BOARD_CLOSED") },
+    });
+    show();
+    await laidOut();
+
+    drag(handle("Done"), column("To do"), { clientX: 10 });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This board is closed. Reopen it to make changes.",
+    );
+    expect(order()).toEqual(["To do", "Done"]);
+    expect(handle("Done")).toHaveAttribute("draggable", "true");
+  });
+
+  it("a list being renamed is not dragged", async () => {
+    signedIn();
+    show();
+    await laidOut();
+
+    fireEvent.click(within(column("To do")).getByRole("button", { name: "To do" }));
+
+    expect(handle("To do")).toHaveAttribute("draggable", "false");
+    expect(handle("Done")).toHaveAttribute("draggable", "true");
+  });
+
+  it("a refused move says why and puts the card back", async () => {
+    signedIn({
+      [`PUT ${B}/cards/101/position`]: { status: 409, body: apiError("LIST_ARCHIVED") },
+    });
+    show();
+    await laidOut();
+
+    drag(tile("Write the brief"), column("Done"), { clientY: 10 });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This list is archived. Restore it first.",
+    );
+    expect(titles("To do")).toEqual(["Write the brief", "Pick a date"]);
+    expect(titles("Done")).toEqual([]);
+  });
+
+  it("nothing can be dragged while a move is being saved", async () => {
+    signedIn({ [`PUT ${B}/cards/101/position`]: "hang" });
+    show();
+    await laidOut();
+
+    drag(tile("Write the brief"), column("Done"), { clientY: 10 });
+
+    await waitFor(() => expect(tile("Pick a date")).toHaveAttribute("draggable", "false"));
+    expect(handle("Done")).toHaveAttribute("draggable", "false");
+  });
+
+  it("a collapsed list takes no card", async () => {
+    const calls = signedIn();
+    show();
+    await laidOut();
+
+    fireEvent.click(within(column("Done")).getByRole("button", { name: "Collapse list" }));
+    drag(tile("Write the brief"), column("Done"), { clientY: 10 });
+
+    expect(titles("To do")).toEqual(["Write the brief", "Pick a date"]);
+    expect(writes(calls)).toEqual([]);
+  });
+});
+
+// jsdom has no DragEvent, so drag events would lose their pointer position.
+class FakeDragEvent extends MouseEvent {}
+Object.defineProperty(window, "DragEvent", { value: FakeDragEvent, configurable: true });
+
+const tile = (title: string) => screen.getByRole("article", { name: title });
+// A list is dragged by its header.
+const handle = (name: string) => column(name).querySelector("header") as HTMLElement;
+
+// jsdom lays nothing out: lists stand 300px apart, and cards 40px tall in each list.
+async function laidOut() {
+  await findColumn("To do");
+  screen.getAllByRole("region").forEach((region, i) => {
+    place(region, { left: i * 300, top: 0, width: 288, height: 400 });
+    within(region)
+      .queryAllByRole("article")
+      .forEach((a, j) => place(a, { left: i * 300, top: j * 40, width: 288, height: 40 }));
+  });
+}
+
+function place(el: Element, r: { left: number; top: number; width: number; height: number }) {
+  const rect = { ...r, x: r.left, y: r.top, right: r.left + r.width, bottom: r.top + r.height };
+  vi.spyOn(el, "getBoundingClientRect").mockReturnValue({ ...rect, toJSON: () => rect });
+}
+
+function drag(source: Element, over: Element, at: { clientX?: number; clientY?: number }) {
+  const dataTransfer = { setData: () => {}, effectAllowed: "all", dropEffect: "none" };
+  fireEvent.dragStart(source, { dataTransfer });
+  fireEvent.dragOver(over, { dataTransfer, ...at });
+  fireEvent.drop(over, { dataTransfer, ...at });
+  fireEvent.dragEnd(source, { dataTransfer });
+}
+
 async function findColumn(name: string) {
   return screen.findByRole("region", { name });
 }
@@ -739,4 +930,6 @@ function expectNoChangeControls() {
   expect(within(column("To do")).queryByRole("button", { name: /To do/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "List actions" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Board menu" })).toBeNull();
+  expect(tile("Write the brief")).not.toHaveAttribute("draggable", "true");
+  expect(handle("To do")).not.toHaveAttribute("draggable", "true");
 }
