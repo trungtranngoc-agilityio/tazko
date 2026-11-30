@@ -797,10 +797,15 @@ describe("drag and drop", () => {
     );
   });
 
-  it("a list move that spreads the ranks again loads the board again", async () => {
+  it("a list move loads the board again, and nothing drags until it has", async () => {
+    let loads = 0;
     const calls = signedIn({
-      // The server gave every list a new rank, so this one no longer fits the old ones.
-      [`PUT ${B}/lists/12/position`]: { status: 200, body: { ...LISTS[1], rank: "b" } },
+      [`GET ${B}/lists`]: () => {
+        loads += 1;
+        // The second load never answers, so the screen stays mid-reload.
+        return loads === 1 ? { status: 200, body: LISTS } : new Promise<Reply>(() => {});
+      },
+      [`PUT ${B}/lists/12/position`]: { status: 200, body: { ...LISTS[1], rank: "a" } },
     });
     show();
     await laidOut();
@@ -810,6 +815,35 @@ describe("drag and drop", () => {
     await waitFor(() =>
       expect(calls.filter((c) => c.method === "GET" && c.path === `${B}/lists`)).toHaveLength(2),
     );
+    expect(tile("Write the brief")).toHaveAttribute("draggable", "false");
+    expect(handle("To do")).toHaveAttribute("draggable", "false");
+  });
+
+  it("a refused list move says why and puts the list back", async () => {
+    signedIn({
+      [`PUT ${B}/lists/12/position`]: { status: 409, body: apiError("BOARD_CLOSED") },
+    });
+    show();
+    await laidOut();
+
+    drag(handle("Done"), column("To do"), { clientX: 10 });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This board is closed. Reopen it to make changes.",
+    );
+    expect(order()).toEqual(["To do", "Done"]);
+    expect(handle("Done")).toHaveAttribute("draggable", "true");
+  });
+
+  it("a list being renamed is not dragged", async () => {
+    signedIn();
+    show();
+    await laidOut();
+
+    fireEvent.click(within(column("To do")).getByRole("button", { name: "To do" }));
+
+    expect(handle("To do")).toHaveAttribute("draggable", "false");
+    expect(handle("Done")).toHaveAttribute("draggable", "true");
   });
 
   it("a refused move says why and puts the card back", async () => {

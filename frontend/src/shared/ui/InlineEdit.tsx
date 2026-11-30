@@ -15,6 +15,7 @@ export function InlineEdit({
   className = "",
   inputClassName = "",
   onSave,
+  onEditing,
 }: {
   as: ElementType;
   value: string;
@@ -25,6 +26,8 @@ export function InlineEdit({
   className?: string;
   inputClassName?: string;
   onSave: (value: string) => void;
+  /** Told when the box opens and closes, e.g. to stop a drag from inside it. */
+  onEditing?: (editing: boolean) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -35,11 +38,13 @@ export function InlineEdit({
     finished.current = false;
     setDraft(value);
     setEditing(true);
+    onEditing?.(true);
   }
   function finish(save: boolean) {
     if (finished.current) return;
     finished.current = true;
     setEditing(false);
+    onEditing?.(false);
     const next = draft.trim();
     if (save && next && next !== value) onSave(next);
   }

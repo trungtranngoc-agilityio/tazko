@@ -41,6 +41,7 @@ export function ListColumn({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const count = list.cards.length;
   const drags = editable ? draggable : undefined;
 
@@ -70,15 +71,10 @@ export function ListColumn({
       className={`flex max-h-full w-[288px] shrink-0 flex-col rounded-xl bg-[var(--tz-list-bg)] text-ink shadow-[var(--tz-list-shadow)] ${lifted?.kind === "list" && lifted.id === list.id ? "opacity-40" : ""}`}
     >
       <header
-        draggable={drags}
+        // A name being typed is selected with the pointer, not dragged.
+        draggable={drags === undefined ? undefined : drags && !renaming}
         onDragStart={
-          drags
-            ? (e) => {
-                // A name being typed is selected with the pointer, not dragged.
-                if ((e.target as Element).closest("input")) e.preventDefault();
-                else onDragStart({ kind: "list", id: list.id }, e);
-              }
-            : undefined
+          drags && !renaming ? (e) => onDragStart({ kind: "list", id: list.id }, e) : undefined
         }
         onDragEnd={editable ? onDragEnd : undefined}
         className={`flex items-center gap-1 py-2 pr-1.5 pl-3 ${drags ? "cursor-grab" : ""}`}
@@ -91,6 +87,7 @@ export function ListColumn({
           editable={editable}
           maxLength={100}
           onSave={onRename}
+          onEditing={setRenaming}
           className="min-w-0 flex-1 text-[0.92rem] font-bold"
           inputClassName="h-8 flex-1 text-[0.92rem]"
         />
