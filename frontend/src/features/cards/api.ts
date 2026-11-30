@@ -74,3 +74,30 @@ export function createCard(
 ): Promise<Card> {
   return api<Card>(`${at(slug, board)}/lists/${listId}/cards`, json("POST", { title }));
 }
+
+/** Put a list right after the list `afterId`, or first when null. */
+export function moveList(
+  slug: string,
+  board: BoardRef,
+  listId: number,
+  afterId: number | null,
+): Promise<List> {
+  return api<List>(
+    `${at(slug, board)}/lists/${listId}/position`,
+    json("PUT", { after_id: afterId }),
+  );
+}
+
+/** Put a card into the list `listId`, right after the card `afterId`, or on top when null. */
+export function moveCard(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  listId: number,
+  afterId: number | null,
+): Promise<Card> {
+  return api<Card>(
+    `${at(slug, board)}/cards/${cardId}/position`,
+    json("PUT", { list_id: listId, after_id: afterId }),
+  );
+}
