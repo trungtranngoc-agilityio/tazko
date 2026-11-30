@@ -166,6 +166,8 @@ def test_sending_what_is_already_there_writes_nothing(
         {"due_at": "2026-12-05T10:00:00"},
         {"due_at": "next week"},
         {"due_at": "0999-12-05T10:00:00Z"},
+        {"due_at": "9999-12-31T23:00:00-05:00"},
+        {"due_at": "1970-01-01T00:00:00+05:00"},
         {"cover_color": "Teal"},
         {"cover_color": "url(https://evil.example)"},
         {"cover_color": "x" * 33},

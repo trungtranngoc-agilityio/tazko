@@ -168,6 +168,16 @@ def description_of(conn: sqlite3.Connection, card_id: int) -> str:
     return str(row[0])
 
 
+def detail_of(conn: sqlite3.Connection, board_id: int, card_id: int) -> tuple[Card, str] | None:
+    """The card with its description, only if it is on this board: one query for the dialog."""
+    row = conn.execute(
+        f"SELECT {CARD_COLUMNS}, c.description FROM cards c JOIN lists l ON l.id = c.list_id"  # noqa: S608 (CARD_COLUMNS is a constant; values are bound)
+        " WHERE c.id = ? AND l.board_id = ?",
+        (card_id, board_id),
+    ).fetchone()
+    return (_card(row), str(row["description"])) if row else None
+
+
 def set_card_fields(
     conn: sqlite3.Connection, card_id: int, values: dict[str, str | None], now: str
 ) -> None:

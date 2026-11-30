@@ -74,8 +74,10 @@ def _card(conn: sqlite3.Connection, board_id: int, card_id: int) -> Card:
 
 
 def _detail(conn: sqlite3.Connection, board_id: int, card_id: int) -> CardDetail:
-    found = _card(conn, board_id, card_id)
-    return CardDetail(found, repo.description_of(conn, card_id))
+    found = repo.detail_of(conn, board_id, card_id)
+    if found is None:
+        raise NotFound()
+    return CardDetail(*found)
 
 
 def _with_cards(conn: sqlite3.Connection, found: List) -> ListWithCards:

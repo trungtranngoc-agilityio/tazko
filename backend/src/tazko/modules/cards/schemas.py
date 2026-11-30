@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC
 from typing import Annotated
 
 from pydantic import (
@@ -92,8 +93,13 @@ class CardPatch(BaseModel):
             "archived",
             nullable=("due_at", "cover_color"),
         )
-        if self.due_at is not None and self.due_at.year < 1970:
-            raise ValueError("due_at: before 1970")
+        if self.due_at is not None:
+            try:
+                utc = self.due_at.astimezone(UTC)
+            except OverflowError:
+                raise ValueError("due_at: out of range") from None
+            if not 1970 <= utc.year <= 9998:
+                raise ValueError("due_at: between 1970 and 9998")
         return self
 
     def fields(self) -> dict[str, str | None]:
