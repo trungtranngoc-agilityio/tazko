@@ -5,6 +5,7 @@ project and an open board. A board someone may not see answers 404 to all of it.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from tazko.core.clock import now_iso
@@ -12,16 +13,28 @@ from tazko.core.errors import Conflict, Invalid, NotFound
 from tazko.db import events, rank
 from tazko.modules.boards import service as boards
 from tazko.modules.cards import repository as repo
+from tazko.modules.cards import rich_text
 from tazko.modules.cards.repository import Card, List
 from tazko.modules.orgs.service import Company
 
-__all__ = ["Card", "List", "ListWithCards", "Where"]
+# Checked again after cleaning, since every link gains two attributes.
+DESCRIPTION_CAP = 20_000
+
+__all__ = ["Card", "CardDetail", "List", "ListWithCards", "Where"]
 
 
 @dataclass(frozen=True)
 class ListWithCards:
     row: List
     cards: list[Card]
+
+
+@dataclass(frozen=True)
+class CardDetail:
+    """A card with what only its dialog shows."""
+
+    card: Card
+    description: str
 
 
 @dataclass(frozen=True)
@@ -58,6 +71,13 @@ def _card(conn: sqlite3.Connection, board_id: int, card_id: int) -> Card:
     if found is None:
         raise NotFound()
     return found
+
+
+def _detail(conn: sqlite3.Connection, board_id: int, card_id: int) -> CardDetail:
+    found = repo.detail_of(conn, board_id, card_id)
+    if found is None:
+        raise NotFound()
+    return CardDetail(*found)
 
 
 def _with_cards(conn: sqlite3.Connection, found: List) -> ListWithCards:
@@ -140,10 +160,10 @@ def get_list(at: Where, list_id: int) -> ListWithCards:
     return at.company.tenant.db.read(run)
 
 
-def get_card(at: Where, card_id: int) -> Card:
-    def run(conn: sqlite3.Connection) -> Card:
+def get_card(at: Where, card_id: int) -> CardDetail:
+    def run(conn: sqlite3.Connection) -> CardDetail:
         _open(conn, at)
-        return _card(conn, at.board_id, card_id)
+        return _detail(conn, at.board_id, card_id)
 
     return at.company.tenant.db.read(run)
 
@@ -249,32 +269,69 @@ def create_card(at: Where, list_id: int, title: str) -> Card:
     return at.company.tenant.db.write(run)
 
 
-def update_card(at: Where, card_id: int, *, title: str | None, archived: bool | None) -> Card:
-    """Rename, archive or restore. An archived card is renamed only as it is restored."""
+def _clean_description(html: str) -> str:
+    cleaned = rich_text.clean(html)
+    if len(cleaned) > DESCRIPTION_CAP:
+        raise Invalid(
+            f"description: over {DESCRIPTION_CAP} characters once cleaned", field="description"
+        )
+    return cleaned
 
-    def run(conn: sqlite3.Connection) -> Card:
+
+def _set_fields(
+    conn: sqlite3.Connection, at: Where, found: Card, wanted: dict[str, str | None], now: str
+) -> None:
+    """Write the fields that differ from the card, with one event naming them."""
+    current: dict[str, str | None] = {
+        "title": found.title,
+        "description": repo.description_of(conn, found.id) if "description" in wanted else "",
+        "due_at": found.due_at,
+        "cover_color": found.cover_color,
+    }
+    changed = {n: v for n, v in wanted.items() if v != current[n]}
+    if not changed:
+        return
+    repo.set_card_fields(conn, found.id, changed, now)
+    names = [n for n in repo.CARD_FIELDS if n in changed]
+    events.add(
+        conn, "card.updated", at.actor_id, board_id=at.board_id, card_id=found.id, fields=names
+    )
+
+
+def update_card(
+    at: Where,
+    card_id: int,
+    *,
+    fields: Mapping[str, str | None],
+    done: bool | None = None,
+    archived: bool | None = None,
+) -> CardDetail:
+    """Change any of `fields` (title, description, due_at, cover_color), mark
+    it done or not, archive or restore it. Only what differs is written: one
+    `card.updated` naming the fields, then completed or reopened, then archived
+    or restored. An archived card changes only as it is restored."""
+    wanted = dict(fields)
+    if wanted.get("description") is not None:
+        wanted["description"] = _clean_description(str(wanted["description"]))
+
+    def run(conn: sqlite3.Connection) -> CardDetail:
         _edit(conn, at)
         found = _live_card(conn, at.board_id, card_id)
-        if found.archived_at is not None and title is not None and archived is not False:
+        if found.archived_at is not None and archived is not False and (wanted or done is not None):
             raise Conflict("card: archived; restore it first", code="CARD_ARCHIVED")
         now = now_iso()
-        if title is not None and title != found.title:
-            repo.rename_card(conn, card_id, title, now)
-            events.add(
-                conn,
-                "card.updated",
-                at.actor_id,
-                board_id=at.board_id,
-                card_id=card_id,
-                fields=["title"],
-            )
+        _set_fields(conn, at, found, wanted, now)
+        if done is not None and done != (found.done_at is not None):
+            repo.set_card_fields(conn, card_id, {"done_at": now if done else None}, now)
+            kind = "card.completed" if done else "card.reopened"
+            events.add(conn, kind, at.actor_id, board_id=at.board_id, card_id=card_id)
         if archived is not None and archived != (found.archived_at is not None):
             if not archived:
                 _room_for_cards(conn, at.board_id)
             repo.set_card_archived(conn, card_id, now if archived else None, now)
             kind = "card.archived" if archived else "card.restored"
             events.add(conn, kind, at.actor_id, board_id=at.board_id, card_id=card_id)
-        return _card(conn, at.board_id, card_id)
+        return _detail(conn, at.board_id, card_id)
 
     return at.company.tenant.db.write(run)
 

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Path, Response
 from tazko.core.deps import CompanyDep, CurrentUser
 from tazko.modules.cards import service
 from tazko.modules.cards.schemas import (
+    CardDetailOut,
     CardIn,
     CardOut,
     CardPatch,
@@ -111,8 +112,11 @@ def create_card(
 @router.get("/cards/{card_id}")
 def get_card(
     project_id: RowId, board_id: RowId, card_id: RowId, company: CompanyDep, user: CurrentUser
-) -> CardOut:
-    return CardOut.of(service.get_card(_at(company, user, project_id, board_id), card_id))
+) -> CardDetailOut:
+    """The card with its description; the board read leaves descriptions out."""
+    return CardDetailOut.of_detail(
+        service.get_card(_at(company, user, project_id, board_id), card_id)
+    )
 
 
 @router.patch("/cards/{card_id}")
@@ -123,11 +127,15 @@ def update_card(
     body: CardPatch,
     company: CompanyDep,
     user: CurrentUser,
-) -> CardOut:
+) -> CardDetailOut:
     changed = service.update_card(
-        _at(company, user, project_id, board_id), card_id, title=body.title, archived=body.archived
+        _at(company, user, project_id, board_id),
+        card_id,
+        fields=body.fields(),
+        done=body.done,
+        archived=body.archived,
     )
-    return CardOut.of(changed)
+    return CardDetailOut.of_detail(changed)
 
 
 @router.put("/cards/{card_id}/position")

@@ -159,8 +159,40 @@ def set_list_archived(conn: sqlite3.Connection, list_id: int, at: str | None) ->
     conn.execute("UPDATE lists SET archived_at = ? WHERE id = ?", (at, list_id))
 
 
-def rename_card(conn: sqlite3.Connection, card_id: int, title: str, now: str) -> None:
-    conn.execute("UPDATE cards SET title = ?, updated_at = ? WHERE id = ?", (title, now, card_id))
+# The card columns a change may set; the names come from here, never from a request.
+CARD_FIELDS = ("title", "description", "due_at", "done_at", "cover_color")
+
+
+def description_of(conn: sqlite3.Connection, card_id: int) -> str:
+    row = conn.execute("SELECT description FROM cards WHERE id = ?", (card_id,)).fetchone()
+    return str(row[0])
+
+
+def detail_of(conn: sqlite3.Connection, board_id: int, card_id: int) -> tuple[Card, str] | None:
+    """The card with its description, only if it is on this board: one query for the dialog."""
+    row = conn.execute(
+        f"SELECT {CARD_COLUMNS}, c.description FROM cards c JOIN lists l ON l.id = c.list_id"  # noqa: S608 (CARD_COLUMNS is a constant; values are bound)
+        " WHERE c.id = ? AND l.board_id = ?",
+        (card_id, board_id),
+    ).fetchone()
+    return (_card(row), str(row["description"])) if row else None
+
+
+def set_card_fields(
+    conn: sqlite3.Connection, card_id: int, values: dict[str, str | None], now: str
+) -> None:
+    """Set the named columns of CARD_FIELDS and count it as activity."""
+    if not values:
+        return
+    unknown = set(values) - set(CARD_FIELDS)
+    if unknown:
+        raise ValueError(f"not a card field: {sorted(unknown)}")
+    names = [n for n in CARD_FIELDS if n in values]
+    sets = ", ".join(f"{n} = ?" for n in names)
+    conn.execute(
+        f"UPDATE cards SET {sets}, updated_at = ? WHERE id = ?",  # noqa: S608 (names come from CARD_FIELDS; values are bound)
+        (*(values[n] for n in names), now, card_id),
+    )
 
 
 def set_card_archived(conn: sqlite3.Connection, card_id: int, at: str | None, now: str) -> None:

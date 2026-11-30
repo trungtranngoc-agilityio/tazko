@@ -2,21 +2,34 @@
 
 from __future__ import annotations
 
+from datetime import UTC
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
+from tazko.core.clock import iso
 from tazko.core.fields import Id, Name
 from tazko.modules.cards import service
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
+# HTML from the description editor; the service cleans it and checks the length again.
+RichText = Annotated[str, StringConstraints(max_length=service.DESCRIPTION_CAP)]
+# A colour key the web app maps to its palette, so a stored value is never CSS.
+ColorKey = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,32}$")]
 
 
-def _says_what_changes(model: BaseModel, *fields: str) -> None:
+def _says_what_changes(model: BaseModel, *fields: str, nullable: tuple[str, ...] = ()) -> None:
     sent = model.model_fields_set
     if not sent:
         raise ValueError(f"send at least one of: {', '.join(fields)}")
-    nulls = sorted(n for n in sent if getattr(model, n) is None)
+    nulls = sorted(n for n in sent if getattr(model, n) is None and n not in nullable)
     if nulls:
         raise ValueError(f"cannot be null: {', '.join(nulls)}")
 
@@ -56,17 +69,52 @@ class CardIn(BaseModel):
 
 
 class CardPatch(BaseModel):
-    """Only the fields sent change. `archived` archives or restores the card."""
+    """Only the fields sent change. Null clears `due_at` and `cover_color`;
+    `done` marks the card done or not; `archived` archives or restores it."""
 
     model_config = ConfigDict(extra="forbid")
 
     title: Title | None = None
+    description: RichText | None = None
+    due_at: AwareDatetime | None = None
+    done: StrictBool | None = None
+    cover_color: ColorKey | None = None
     archived: bool | None = None
 
     @model_validator(mode="after")
     def _check(self) -> CardPatch:
-        _says_what_changes(self, "title", "archived")
+        _says_what_changes(
+            self,
+            "title",
+            "description",
+            "due_at",
+            "done",
+            "cover_color",
+            "archived",
+            nullable=("due_at", "cover_color"),
+        )
+        if self.due_at is not None:
+            try:
+                utc = self.due_at.astimezone(UTC)
+            except OverflowError:
+                raise ValueError("due_at: out of range") from None
+            if not 1970 <= utc.year <= 9998:
+                raise ValueError("due_at: between 1970 and 9998")
         return self
+
+    def fields(self) -> dict[str, str | None]:
+        """The card columns sent, with the due date as UTC text."""
+        sent = self.model_fields_set
+        out: dict[str, str | None] = {}
+        if "title" in sent:
+            out["title"] = self.title
+        if "description" in sent:
+            out["description"] = self.description
+        if "due_at" in sent:
+            out["due_at"] = iso(self.due_at) if self.due_at else None
+        if "cover_color" in sent:
+            out["cover_color"] = self.cover_color
+        return out
 
 
 class CardPosition(BaseModel):
@@ -107,6 +155,17 @@ class CardOut(BaseModel):
             updated_at=card.updated_at,
             archived_at=card.archived_at,
         )
+
+
+class CardDetailOut(CardOut):
+    """A card as its dialog shows it: the tile's fields and the description,
+    which is HTML already cleaned to the allow-list on the server."""
+
+    description: str
+
+    @classmethod
+    def of_detail(cls, found: service.CardDetail) -> CardDetailOut:
+        return cls(**CardOut.of(found.card).model_dump(), description=found.description)
 
 
 class ListOut(BaseModel):
