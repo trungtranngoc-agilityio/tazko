@@ -15,14 +15,12 @@ from pydantic import (
 )
 
 from tazko.core.clock import iso
-from tazko.core.fields import Id, Name
+from tazko.core.fields import ColorKey, Id, Name
 from tazko.modules.cards import service
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
 # HTML from the description editor; the service cleans it and checks the length again.
 RichText = Annotated[str, StringConstraints(max_length=service.DESCRIPTION_CAP)]
-# A colour key the web app maps to its palette, so a stored value is never CSS.
-ColorKey = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,32}$")]
 
 
 def _says_what_changes(model: BaseModel, *fields: str, nullable: tuple[str, ...] = ()) -> None:
@@ -128,7 +126,8 @@ class CardPosition(BaseModel):
 
 
 class CardOut(BaseModel):
-    """What a card tile shows. `rank` sorts the cards of a list as plain text."""
+    """What a card tile shows. `rank` sorts the cards of a list as plain text;
+    `label_ids` are labels of the board, smallest id first."""
 
     id: int
     list_id: int
@@ -140,6 +139,7 @@ class CardOut(BaseModel):
     created_at: str
     updated_at: str
     archived_at: str | None
+    label_ids: list[int]
 
     @classmethod
     def of(cls, card: service.Card) -> CardOut:
@@ -154,6 +154,7 @@ class CardOut(BaseModel):
             created_at=card.created_at,
             updated_at=card.updated_at,
             archived_at=card.archived_at,
+            label_ids=list(card.label_ids),
         )
 
 

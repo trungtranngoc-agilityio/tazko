@@ -28,6 +28,7 @@ from tazko.modules.auth.google import GoogleProvider
 from tazko.modules.boards import router as boards_router
 from tazko.modules.cards import router as cards_router
 from tazko.modules.invites import router as invites_router
+from tazko.modules.labels import router as labels_router
 from tazko.modules.orgs import router as orgs_router
 from tazko.modules.projects import router as projects_router
 
@@ -100,4 +101,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(boards_router.router)  # .../projects/{id}/boards
     app.include_router(boards_router.starred_router)  # /api/orgs/{slug}/starred-boards
     app.include_router(cards_router.router)  # .../boards/{id}/lists and /cards
+    app.include_router(labels_router.router)  # .../boards/{id}/labels
     return app
