@@ -4,6 +4,7 @@ max_, launch); helpers: test_cards.py and company.py."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ from tazko.db.tenant import Tenants
 from tazko.modules.cards import labels as card_labels
 from tazko.modules.labels import repository as labels_repo
 from tazko.modules.users.service import User
-from tests.integration.company import as_, join, write
+from tests.integration.company import as_, company_rows, join, write
 from tests.integration.oidc import FakeGoogle
 from tests.integration.test_cards import add_card, add_list, event_types, make_board
 
@@ -128,34 +129,64 @@ def test_a_member_puts_labels_on_a_card_and_the_board_shows_them(
     bug, ux = add_label(client, board, "Bug"), add_label(client, board, "UX")
     monkeypatch.setattr(card_labels, "now_iso", lambda: "2099-01-01T00:00:00.000Z")
 
-    put = [write(client, "PUT", f"{board}/cards/{card}/labels/{ux}") for _ in range(2)]
+    put = write(client, "PUT", f"{board}/cards/{card}/labels/{ux}")
     write(client, "PUT", f"{board}/cards/{card}/labels/{bug}")
     tile = client.get(f"{board}/lists").json()[0]["cards"][0]
     detail = client.get(f"{board}/cards/{card}").json()
+    monkeypatch.setattr(card_labels, "now_iso", lambda: "2099-02-02T00:00:00.000Z")
     removed = write(client, "DELETE", f"{board}/cards/{card}/labels/{ux}")
 
-    assert [p.status_code for p in put] == [204, 204]
+    assert put.status_code == 204
     assert tile["label_ids"] == sorted([bug, ux])
     assert (detail["label_ids"], detail["updated_at"]) == (
         sorted([bug, ux]),
         "2099-01-01T00:00:00.000Z",
     )
     assert removed.status_code == 204
-    assert client.get(f"{board}/cards/{card}").json()["label_ids"] == [bug]
+    after = client.get(f"{board}/cards/{card}").json()
+    assert (after["label_ids"], after["updated_at"]) == ([bug], "2099-02-02T00:00:00.000Z")
     assert event_types(tenants)[-3:] == ["card.labeled", "card.labeled", "card.unlabeled"]
 
 
-def test_removing_a_label_a_card_does_not_wear_writes_nothing(
-    client: TestClient, tenants: Tenants, board: str
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+def test_a_label_change_that_changes_nothing_writes_nothing(
+    client: TestClient,
+    tenants: Tenants,
+    board: str,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
 ) -> None:
+    """A second PUT of a label the card wears, or a DELETE of one it does not."""
     card = add_card(client, board, add_list(client, board, "To do"), "Plan")
     bug = add_label(client, board, "Bug")
+    if method == "PUT":
+        write(client, "PUT", f"{board}/cards/{card}/labels/{bug}")
+    before = client.get(f"{board}/cards/{card}").json()
     events = len(event_types(tenants))
+    monkeypatch.setattr(card_labels, "now_iso", lambda: "2099-03-03T00:00:00.000Z")
 
-    gone = write(client, "DELETE", f"{board}/cards/{card}/labels/{bug}")
+    again = write(client, method, f"{board}/cards/{card}/labels/{bug}")
 
-    assert gone.status_code == 204
+    assert again.status_code == 204
+    assert client.get(f"{board}/cards/{card}").json() == before
     assert len(event_types(tenants)) == events
+
+
+def test_label_events_keep_its_name_and_colour(
+    client: TestClient, tenants: Tenants, board: str
+) -> None:
+    bug = add_label(client, board, "Bug", "red")
+
+    write(client, "DELETE", f"{board}/labels/{bug}")
+
+    rows = company_rows(
+        tenants, "SELECT type, payload FROM events WHERE type LIKE 'label.%' ORDER BY id"
+    )
+    payload = {"label_id": bug, "name": "Bug", "color": "red"}
+    assert [(r[0], json.loads(r[1])) for r in rows] == [
+        ("label.created", payload),
+        ("label.deleted", payload),
+    ]
 
 
 def test_deleting_a_label_takes_it_off_every_card(client: TestClient, board: str) -> None:
@@ -208,18 +239,22 @@ def test_an_observer_reads_labels_but_cannot_change_them(
     assert len(event_types(tenants)) == events
 
 
-def test_a_closed_board_and_an_archived_card_keep_their_labels(
+def test_a_closed_board_an_archived_card_or_list_refuse_label_changes(
     client: TestClient, board: str
 ) -> None:
-    card = add_card(client, board, add_list(client, board, "To do"), "Plan")
+    todo, later = add_list(client, board, "To do"), add_list(client, board, "Later")
+    card, parked = add_card(client, board, todo, "Plan"), add_card(client, board, later, "Park")
     bug = add_label(client, board, "Bug")
     write(client, "PATCH", f"{board}/cards/{card}", {"archived": True})
+    write(client, "PATCH", f"{board}/lists/{later}", {"archived": True})
 
-    archived = write(client, "PUT", f"{board}/cards/{card}/labels/{bug}")
+    for method in ("PUT", "DELETE"):
+        on_card = write(client, method, f"{board}/cards/{card}/labels/{bug}")
+        in_list = write(client, method, f"{board}/cards/{parked}/labels/{bug}")
+        assert (on_card.status_code, on_card.json()["error"]["code"]) == (409, "CARD_ARCHIVED")
+        assert (in_list.status_code, in_list.json()["error"]["code"]) == (409, "LIST_ARCHIVED")
     write(client, "PATCH", board, {"archived": True})
     closed = write(client, "POST", f"{board}/labels", {"name": "New", "color": "red"})
-
-    assert (archived.status_code, archived.json()["error"]["code"]) == (409, "CARD_ARCHIVED")
     assert (closed.status_code, closed.json()["error"]["code"]) == (409, "BOARD_CLOSED")
 
 
@@ -240,6 +275,7 @@ def test_a_hidden_board_hides_its_labels(
         ("PATCH", f"{secret}/labels/{bug}", {"name": "Mine"}),
         ("DELETE", f"{secret}/labels/{bug}", None),
         ("PUT", f"{secret}/cards/{card}/labels/{bug}", None),
+        ("DELETE", f"{secret}/cards/{card}/labels/{bug}", None),
     ]:
         assert write(client, method, path, body).status_code == 404, (method, path)
     assert len(event_types(tenants)) == events

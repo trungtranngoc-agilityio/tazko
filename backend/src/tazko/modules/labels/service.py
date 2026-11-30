@@ -61,7 +61,15 @@ def create(on: On, *, name: str, color: str) -> Label:
                 code="TOO_MANY_LABELS",
             )
         label_id = repo.insert(conn, board_id=on.board_id, name=name, color=color, now=now_iso())
-        events.add(conn, "label.created", on.actor_id, board_id=on.board_id, label_id=label_id)
+        events.add(
+            conn,
+            "label.created",
+            on.actor_id,
+            board_id=on.board_id,
+            label_id=label_id,
+            name=name,
+            color=color,
+        )
         return require_label(conn, on.board_id, label_id)
 
     return on.company.tenant.db.write(run)
@@ -75,8 +83,11 @@ def update(on: On, label_id: int, *, name: str | None, color: str | None) -> Lab
         found = require_label(conn, on.board_id, label_id)
         new_name = found.name if name is None else name
         new_color = found.color if color is None else color
-        fields = [n for n, old, new in (("name", found.name, new_name),
-                                        ("color", found.color, new_color)) if old != new]  # fmt: skip
+        fields = []
+        if new_name != found.name:
+            fields.append("name")
+        if new_color != found.color:
+            fields.append("color")
         if fields:
             repo.update(conn, label_id, name=new_name, color=new_color)
             events.add(
@@ -93,12 +104,21 @@ def update(on: On, label_id: int, *, name: str | None, color: str | None) -> Lab
 
 
 def delete(on: On, label_id: int) -> None:
-    """Takes the label off every card that wears it."""
+    """Takes the label off every card that wears it. The event keeps the name
+    and colour, since the label is gone afterwards."""
 
     def run(conn: sqlite3.Connection) -> None:
         _edit(conn, on)
-        require_label(conn, on.board_id, label_id)
+        found = require_label(conn, on.board_id, label_id)
         repo.delete(conn, label_id)
-        events.add(conn, "label.deleted", on.actor_id, board_id=on.board_id, label_id=label_id)
+        events.add(
+            conn,
+            "label.deleted",
+            on.actor_id,
+            board_id=on.board_id,
+            label_id=label_id,
+            name=found.name,
+            color=found.color,
+        )
 
     on.company.tenant.db.write(run)

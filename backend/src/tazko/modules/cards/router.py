@@ -178,4 +178,5 @@ def delete_card_label(
     company: CompanyDep,
     user: CurrentUser,
 ) -> None:
+    """Take the label off the card; not there changes nothing."""
     labels.remove_label(_at(company, user, project_id, board_id), card_id, label_id)

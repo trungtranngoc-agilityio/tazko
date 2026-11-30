@@ -25,7 +25,7 @@ def _on(company: CompanyDep, user: CurrentUser, project_id: int, board_id: int) 
 def labels(
     project_id: RowId, board_id: RowId, company: CompanyDep, user: CurrentUser
 ) -> list[LabelOut]:
-    """Every label of the board, oldest first; a board holds at most 100."""
+    """Every label of the board, oldest first; the board's cap bounds the list."""
     found = service.board_labels(_on(company, user, project_id, board_id))
     return [LabelOut.of(label) for label in found]
 

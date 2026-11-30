@@ -40,7 +40,7 @@ class Card:
     created_at: str
     updated_at: str
     archived_at: str | None
-    label_ids: tuple[int, ...] = ()
+    label_ids: tuple[int, ...]
 
 
 def _ids(joined: str | None) -> tuple[int, ...]:
