@@ -9,9 +9,12 @@ from dataclasses import dataclass
 # Fixed caps instead of paging: the board is read whole, so these bound that read.
 OPEN_LISTS_CAP = 200
 OPEN_CARDS_CAP = 5000
+# A card's labels come with it, through the card_labels primary key, so every
+# read of a card (the whole board included) needs no extra query.
 CARD_COLUMNS = (
     "c.id, c.list_id, c.title, c.rank, c.due_at, c.done_at, c.cover_color,"
-    " c.created_at, c.updated_at, c.archived_at"
+    " c.created_at, c.updated_at, c.archived_at,"
+    " (SELECT group_concat(label_id) FROM card_labels WHERE card_id = c.id) AS label_ids"
 )
 
 
@@ -37,6 +40,11 @@ class Card:
     created_at: str
     updated_at: str
     archived_at: str | None
+    label_ids: tuple[int, ...] = ()
+
+
+def _ids(joined: str | None) -> tuple[int, ...]:
+    return tuple(sorted(int(i) for i in joined.split(","))) if joined else ()
 
 
 def _list(row: sqlite3.Row) -> List:
@@ -62,6 +70,7 @@ def _card(row: sqlite3.Row) -> Card:
         created_at=row["created_at"],
         updated_at=row["updated_at"],
         archived_at=row["archived_at"],
+        label_ids=_ids(row["label_ids"]),
     )
 
 
@@ -199,6 +208,22 @@ def set_card_archived(conn: sqlite3.Connection, card_id: int, at: str | None, no
     conn.execute(
         "UPDATE cards SET archived_at = ?, updated_at = ? WHERE id = ?", (at, now, card_id)
     )
+
+
+def add_label(conn: sqlite3.Connection, card_id: int, label_id: int) -> bool:
+    """True when the card did not wear the label yet."""
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO card_labels (card_id, label_id) VALUES (?, ?)", (card_id, label_id)
+    )
+    return cur.rowcount == 1
+
+
+def remove_label(conn: sqlite3.Connection, card_id: int, label_id: int) -> bool:
+    """True when the card wore the label."""
+    cur = conn.execute(
+        "DELETE FROM card_labels WHERE card_id = ? AND label_id = ?", (card_id, label_id)
+    )
+    return cur.rowcount == 1
 
 
 def touch_card(conn: sqlite3.Connection, card_id: int, now: str) -> None:

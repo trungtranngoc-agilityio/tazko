@@ -8,7 +8,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from tazko.core.clock import now_iso
-from tazko.core.errors import Invalid, NotFound
+from tazko.core.errors import Conflict, Invalid, NotFound
 from tazko.db import events
 from tazko.modules.boards import repository as repo
 from tazko.modules.boards.repository import Board
@@ -17,7 +17,7 @@ from tazko.modules.projects import service as projects
 from tazko.modules.projects.access import Action, sees_board
 from tazko.modules.projects.service import Seen
 
-__all__ = ["Board", "SeenBoard", "require_board"]
+__all__ = ["Board", "SeenBoard", "require_board", "require_open_board"]
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,22 @@ def require_board(
     if action != "open_boards":
         projects.require(conn, company, actor_id, project_id, action)
     return seen, board
+
+
+def require_open_board(
+    conn: sqlite3.Connection,
+    company: Company,
+    actor_id: int,
+    project_id: int,
+    board_id: int,
+    action: Action,
+) -> Board:
+    """As require_board, and the board must not be closed: what is on a closed
+    board only reads until it is reopened."""
+    _, board = require_board(conn, company, actor_id, project_id, board_id, action)
+    if board.archived_at is not None:
+        raise Conflict("the board is closed", code="BOARD_CLOSED")
+    return board
 
 
 def _reload_board(conn: sqlite3.Connection, project_id: int, board_id: int) -> Board:

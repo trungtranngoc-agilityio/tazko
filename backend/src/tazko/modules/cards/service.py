@@ -52,11 +52,9 @@ def _open(conn: sqlite3.Connection, at: Where) -> None:
 
 
 def _edit(conn: sqlite3.Connection, at: Where) -> None:
-    _, board = boards.require_board(
+    boards.require_open_board(
         conn, at.company, at.actor_id, at.project_id, at.board_id, "edit_cards"
     )
-    if board.archived_at is not None:
-        raise Conflict("the board is closed", code="BOARD_CLOSED")
 
 
 def _list(conn: sqlite3.Connection, board_id: int, list_id: int) -> List:
@@ -90,6 +88,16 @@ def _live_card(conn: sqlite3.Connection, board_id: int, card_id: int) -> Card:
     found = _card(conn, board_id, card_id)
     if _list(conn, board_id, found.list_id).archived_at is not None:
         raise Conflict("list: archived; restore it first", code="LIST_ARCHIVED")
+    return found
+
+
+def require_changeable_card(conn: sqlite3.Connection, at: Where, card_id: int) -> Card:
+    """Inside the caller's transaction: may change cards on this open board, and
+    the card is open in an open list. For the card's parts (labels, people)."""
+    _edit(conn, at)
+    found = _live_card(conn, at.board_id, card_id)
+    if found.archived_at is not None:
+        raise Conflict("card: archived; restore it first", code="CARD_ARCHIVED")
     return found
 
 
