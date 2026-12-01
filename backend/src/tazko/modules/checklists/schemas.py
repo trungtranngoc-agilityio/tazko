@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StrictBool, StringConstraints, model_validator
 
 from tazko.core.fields import Id
 from tazko.modules.checklists import service
@@ -28,6 +28,41 @@ class ChecklistPosition(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    after_id: Id | None
+
+
+class ItemIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Text
+
+
+class ItemPatch(BaseModel):
+    """Only the fields sent change; `done` ticks or unticks the item."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: Text | None = None
+    done: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> ItemPatch:
+        sent = self.model_fields_set
+        if not sent:
+            raise ValueError("send at least one of: text, done")
+        nulls = sorted(n for n in sent if getattr(self, n) is None)
+        if nulls:
+            raise ValueError(f"cannot be null: {', '.join(nulls)}")
+        return self
+
+
+class ItemPosition(BaseModel):
+    """Into the checklist `checklist_id` of the same card, right after its item
+    `after_id`; null puts it on top."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checklist_id: Id
     after_id: Id | None
 
 

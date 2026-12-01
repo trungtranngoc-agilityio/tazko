@@ -30,5 +30,5 @@ Rules:
 | `boards`   | Boards in a project, restricted boards, stars                |
 | `cards`    | Lists and cards on a board: add, rename, move, archive; labels (labels.py) and people (people.py) on a card |
 | `labels`   | A board's labels: make, change, delete                       |
-| `checklists` | Checklists on a card: add, rename, reorder, delete |
+| `checklists` | Checklists on a card: add, rename, reorder, delete; their items (items.py) |
 """
