@@ -9,9 +9,9 @@ from dataclasses import dataclass
 # Fixed caps instead of paging: the board is read whole, so these bound that read.
 OPEN_LISTS_CAP = 200
 OPEN_CARDS_CAP = 5000
-# A card's labels, people and checklist counts come with it, through the
-# card_labels and card_members primary keys and the checklist indexes, so
-# every read of a card (the whole board included) needs no extra query.
+# A card's labels, people, checklist and comment counts come with it, through
+# the card_labels and card_members primary keys and the checklist and comment
+# indexes, so every read of a card (the whole board included) needs no extra query.
 CARD_COLUMNS = (
     "c.id, c.list_id, c.title, c.rank, c.due_at, c.done_at, c.cover_color,"
     " c.created_at, c.updated_at, c.archived_at,"
@@ -20,7 +20,8 @@ CARD_COLUMNS = (
     " (SELECT count(*) FROM checklists k JOIN checklist_items i ON i.checklist_id = k.id"
     "  WHERE k.card_id = c.id) AS checklist_items,"
     " (SELECT count(i.done_at) FROM checklists k JOIN checklist_items i ON i.checklist_id = k.id"
-    "  WHERE k.card_id = c.id) AS checklist_done"
+    "  WHERE k.card_id = c.id) AS checklist_done,"
+    " (SELECT count(*) FROM comments WHERE card_id = c.id) AS comments"
 )
 
 
@@ -50,6 +51,7 @@ class Card:
     member_ids: tuple[int, ...]
     checklist_items: int
     checklist_done: int
+    comments: int
 
 
 def _ids(joined: str | None) -> tuple[int, ...]:
@@ -83,6 +85,7 @@ def _card(row: sqlite3.Row) -> Card:
         member_ids=_ids(row["member_ids"]),
         checklist_items=row["checklist_items"],
         checklist_done=row["checklist_done"],
+        comments=row["comments"],
     )
 
 

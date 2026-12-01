@@ -129,7 +129,7 @@ class CardOut(BaseModel):
     """What a card tile shows. `rank` sorts the cards of a list as plain text;
     `label_ids` are labels of the board and `member_ids` the people on the
     card, smallest id first; `checklist_items` counts the items of all its
-    checklists and `checklist_done` the ticked ones."""
+    checklists, `checklist_done` the ticked ones and `comments` its comments."""
 
     id: int
     list_id: int
@@ -145,6 +145,7 @@ class CardOut(BaseModel):
     member_ids: list[int]
     checklist_items: int
     checklist_done: int
+    comments: int
 
     @classmethod
     def of(cls, card: service.Card) -> CardOut:
@@ -163,6 +164,7 @@ class CardOut(BaseModel):
             member_ids=list(card.member_ids),
             checklist_items=card.checklist_items,
             checklist_done=card.checklist_done,
+            comments=card.comments,
         )
 
 
