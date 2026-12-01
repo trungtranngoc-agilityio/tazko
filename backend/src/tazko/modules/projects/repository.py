@@ -203,10 +203,23 @@ def add_member(
 
 
 def set_role(conn: sqlite3.Connection, *, project_id: int, person_id: int, role: str) -> None:
+    """An observer is never on a card, so becoming one takes the person off
+    the project's cards."""
     conn.execute(
         "UPDATE project_members SET role = ? WHERE project_id = ? AND person_id = ?",
         (role, project_id, person_id),
     )
+    if role == "observer":
+        conn.execute(
+            f"DELETE FROM card_members WHERE person_id = ? AND card_id IN ({_PROJECT_CARDS})",  # noqa: S608 (a fixed subquery; values are bound)
+            (person_id, project_id),
+        )
+
+
+_PROJECT_CARDS = (
+    "SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id"
+    " JOIN boards b ON b.id = l.board_id WHERE b.project_id = ?"
+)
 
 
 def owner_count(conn: sqlite3.Connection, project_id: int) -> int:
@@ -221,10 +234,7 @@ def remove_member(conn: sqlite3.Connection, *, project_id: int, person_id: int) 
     """Take the person out, and off the project's restricted boards, board
     stars, card assignees and watchers. Their cards and comments stay."""
     boards = "SELECT id FROM boards WHERE project_id = ?"
-    cards = (
-        "SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id"
-        " JOIN boards b ON b.id = l.board_id WHERE b.project_id = ?"
-    )
+    cards = _PROJECT_CARDS
     for table in ("board_access", "board_stars"):
         conn.execute(
             f"DELETE FROM {table} WHERE person_id = ? AND board_id IN ({boards})",  # noqa: S608 (fixed table names and subquery; values are bound)

@@ -174,12 +174,21 @@ def set_access(
             "INSERT INTO board_access (board_id, person_id) VALUES (?, ?)",
             [(board_id, person_id) for person_id in sorted(set(people))],
         )
-        # A star never outlives the view: only project owners and the list keep theirs.
+        # A star or a place on a card never outlives the view: only project
+        # owners and the list keep theirs.
+        keep = (
+            "SELECT person_id FROM board_access WHERE board_id = ?"
+            " UNION SELECT person_id FROM project_members"
+            " WHERE project_id = (SELECT project_id FROM boards WHERE id = ?) AND role = 'owner'"
+        )
         conn.execute(
-            "DELETE FROM board_stars WHERE board_id = ? AND person_id NOT IN"
-            " (SELECT person_id FROM board_access WHERE board_id = ?"
-            "  UNION SELECT person_id FROM project_members"
-            "  WHERE project_id = (SELECT project_id FROM boards WHERE id = ?) AND role = 'owner')",
+            f"DELETE FROM board_stars WHERE board_id = ? AND person_id NOT IN ({keep})",  # noqa: S608 (a fixed subquery; values are bound)
+            (board_id, board_id, board_id),
+        )
+        conn.execute(
+            "DELETE FROM card_members WHERE card_id IN"  # noqa: S608 (a fixed subquery; values are bound)
+            " (SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id WHERE l.board_id = ?)"
+            f" AND person_id NOT IN ({keep})",
             (board_id, board_id, board_id),
         )
 

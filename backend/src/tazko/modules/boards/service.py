@@ -14,10 +14,10 @@ from tazko.modules.boards import repository as repo
 from tazko.modules.boards.repository import Board
 from tazko.modules.orgs.service import Company
 from tazko.modules.projects import service as projects
-from tazko.modules.projects.access import Action, sees_board
+from tazko.modules.projects.access import Action, ProjectRole, sees_board
 from tazko.modules.projects.service import Seen
 
-__all__ = ["Board", "SeenBoard", "require_board", "require_open_board"]
+__all__ = ["Board", "SeenBoard", "require_board", "require_open_board", "role_on_board"]
 
 
 @dataclass(frozen=True)
@@ -67,6 +67,20 @@ def require_open_board(
     if board.archived_at is not None:
         raise Conflict("the board is closed", code="BOARD_CLOSED")
     return board
+
+
+def role_on_board(
+    conn: sqlite3.Connection, project_id: int, board_id: int, person_id: int
+) -> ProjectRole | None:
+    """Inside the caller's transaction: the person's project role when they
+    may open this board, else None (outside the project or off its list)."""
+    role = projects.role_of(conn, project_id, person_id)
+    board = repo.board(conn, project_id, board_id)
+    if board is None or not sees_board(
+        role, restricted=board.restricted, listed=repo.listed(conn, board_id, person_id)
+    ):
+        return None
+    return role
 
 
 def _reload_board(conn: sqlite3.Connection, project_id: int, board_id: int) -> Board:

@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- People on a card: `PUT` and `DELETE .../cards/{id}/members/{person_id}` assign someone who may open the board or take them off (an observer is 409 `OBSERVER_NOT_ASSIGNED`). Every card in the API now carries `member_ids`. Restricting a board, or becoming an observer, takes people off the cards they can no longer open.
 - Board labels under `.../boards/{board_id}/labels`: list, create, rename, recolour and delete (a name may be empty; at most 100 per board, 409 `TOO_MANY_LABELS`). `PUT` and `DELETE .../cards/{id}/labels/{label_id}` put a label on a card or take it off. Every card in the API now carries `label_ids`. Observers only read.
 - Card details: `GET .../cards/{id}` returns the card with its `description`; `PATCH .../cards/{id}` also takes `description` (rich text, cleaned on the server to an allow-list of formatting and web links, at most 20000 characters), `due_at` (with an offset; returned in UTC), `done` and `cover_color` (a colour key); null clears the due date and the cover. An archived card changes only as it is restored.
 - On the board, owners and members drag cards within and across lists and drag lists by their header; a dashed slot shows where it lands, and a refused move puts it back and says why.
