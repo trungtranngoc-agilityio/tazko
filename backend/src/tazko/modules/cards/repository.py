@@ -9,12 +9,14 @@ from dataclasses import dataclass
 # Fixed caps instead of paging: the board is read whole, so these bound that read.
 OPEN_LISTS_CAP = 200
 OPEN_CARDS_CAP = 5000
-# A card's labels come with it, through the card_labels primary key, so every
-# read of a card (the whole board included) needs no extra query.
+# A card's labels and people come with it, through the card_labels and
+# card_members primary keys, so every read of a card (the whole board
+# included) needs no extra query.
 CARD_COLUMNS = (
     "c.id, c.list_id, c.title, c.rank, c.due_at, c.done_at, c.cover_color,"
     " c.created_at, c.updated_at, c.archived_at,"
-    " (SELECT group_concat(label_id) FROM card_labels WHERE card_id = c.id) AS label_ids"
+    " (SELECT group_concat(label_id) FROM card_labels WHERE card_id = c.id) AS label_ids,"
+    " (SELECT group_concat(person_id) FROM card_members WHERE card_id = c.id) AS member_ids"
 )
 
 
@@ -41,6 +43,7 @@ class Card:
     updated_at: str
     archived_at: str | None
     label_ids: tuple[int, ...]
+    member_ids: tuple[int, ...]
 
 
 def _ids(joined: str | None) -> tuple[int, ...]:
@@ -71,6 +74,7 @@ def _card(row: sqlite3.Row) -> Card:
         updated_at=row["updated_at"],
         archived_at=row["archived_at"],
         label_ids=_ids(row["label_ids"]),
+        member_ids=_ids(row["member_ids"]),
     )
 
 
@@ -222,6 +226,23 @@ def remove_label(conn: sqlite3.Connection, card_id: int, label_id: int) -> bool:
     """True when the card wore the label."""
     cur = conn.execute(
         "DELETE FROM card_labels WHERE card_id = ? AND label_id = ?", (card_id, label_id)
+    )
+    return cur.rowcount == 1
+
+
+def add_member(conn: sqlite3.Connection, card_id: int, person_id: int) -> bool:
+    """True when the person was not on the card yet."""
+    cur = conn.execute(
+        "INSERT OR IGNORE INTO card_members (card_id, person_id) VALUES (?, ?)",
+        (card_id, person_id),
+    )
+    return cur.rowcount == 1
+
+
+def remove_member(conn: sqlite3.Connection, card_id: int, person_id: int) -> bool:
+    """True when the person was on the card."""
+    cur = conn.execute(
+        "DELETE FROM card_members WHERE card_id = ? AND person_id = ?", (card_id, person_id)
     )
     return cur.rowcount == 1
 

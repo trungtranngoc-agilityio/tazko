@@ -127,7 +127,8 @@ class CardPosition(BaseModel):
 
 class CardOut(BaseModel):
     """What a card tile shows. `rank` sorts the cards of a list as plain text;
-    `label_ids` are labels of the board, smallest id first."""
+    `label_ids` are labels of the board and `member_ids` the people on the
+    card, smallest id first."""
 
     id: int
     list_id: int
@@ -140,6 +141,7 @@ class CardOut(BaseModel):
     updated_at: str
     archived_at: str | None
     label_ids: list[int]
+    member_ids: list[int]
 
     @classmethod
     def of(cls, card: service.Card) -> CardOut:
@@ -155,6 +157,7 @@ class CardOut(BaseModel):
             updated_at=card.updated_at,
             archived_at=card.archived_at,
             label_ids=list(card.label_ids),
+            member_ids=list(card.member_ids),
         )
 
 

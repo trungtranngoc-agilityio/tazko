@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Response
 
 from tazko.core.deps import CompanyDep, CurrentUser
-from tazko.modules.cards import labels, service
+from tazko.modules.cards import labels, people, service
 from tazko.modules.cards.schemas import (
     CardDetailOut,
     CardIn,
@@ -180,3 +180,30 @@ def delete_card_label(
 ) -> None:
     """Take the label off the card; not there changes nothing."""
     labels.remove_label(_at(company, user, project_id, board_id), card_id, label_id)
+
+
+@router.put("/cards/{card_id}/members/{person_id}", status_code=204)
+def put_card_member(
+    project_id: RowId,
+    board_id: RowId,
+    card_id: RowId,
+    person_id: RowId,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> None:
+    """Assign someone who may open the board, never an observer; already on
+    the card changes nothing."""
+    people.assign(_at(company, user, project_id, board_id), card_id, person_id)
+
+
+@router.delete("/cards/{card_id}/members/{person_id}", status_code=204)
+def delete_card_member(
+    project_id: RowId,
+    board_id: RowId,
+    card_id: RowId,
+    person_id: RowId,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> None:
+    """Take the person off the card; not on it changes nothing."""
+    people.unassign(_at(company, user, project_id, board_id), card_id, person_id)
