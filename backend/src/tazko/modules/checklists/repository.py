@@ -68,6 +68,16 @@ def checklist_of(conn: sqlite3.Connection, board_id: int, checklist_id: int) -> 
     return _checklist(row) if row else None
 
 
+def item_of(conn: sqlite3.Connection, board_id: int, item_id: int) -> Item | None:
+    """The item, only if its card is on this board."""
+    row = conn.execute(
+        f"SELECT {_ITEM} FROM checklist_items i JOIN checklists k ON k.id = i.checklist_id"  # noqa: S608 (constant fragments; values are bound)
+        f" {_ON_BOARD} WHERE i.id = ? AND l.board_id = ?",
+        (item_id, board_id),
+    ).fetchone()
+    return _item(row) if row else None
+
+
 def checklists_of(conn: sqlite3.Connection, card_id: int) -> list[Checklist]:
     rows = conn.execute(
         f"SELECT {_CHECKLIST} FROM checklists k WHERE k.card_id = ? ORDER BY k.rank LIMIT ?",  # noqa: S608 (a constant column list; values are bound)
@@ -118,10 +128,31 @@ def insert_checklist(
     return checklist_id
 
 
+def insert_item(
+    conn: sqlite3.Connection, *, checklist_id: int, text: str, rank: str, now: str
+) -> int:
+    item_id: int = conn.execute(
+        "INSERT INTO checklist_items (checklist_id, text, rank, created_at) VALUES (?, ?, ?, ?)"
+        " RETURNING id",
+        (checklist_id, text, rank, now),
+    ).fetchone()[0]
+    return item_id
+
+
 def rename_checklist(conn: sqlite3.Connection, checklist_id: int, title: str) -> None:
     conn.execute("UPDATE checklists SET title = ? WHERE id = ?", (title, checklist_id))
+
+
+def set_item(conn: sqlite3.Connection, item_id: int, *, text: str, done_at: str | None) -> None:
+    conn.execute(
+        "UPDATE checklist_items SET text = ?, done_at = ? WHERE id = ?", (text, done_at, item_id)
+    )
 
 
 def delete_checklist(conn: sqlite3.Connection, checklist_id: int) -> None:
     """Its items go with it (foreign key)."""
     conn.execute("DELETE FROM checklists WHERE id = ?", (checklist_id,))
+
+
+def delete_item(conn: sqlite3.Connection, item_id: int) -> None:
+    conn.execute("DELETE FROM checklist_items WHERE id = ?", (item_id,))

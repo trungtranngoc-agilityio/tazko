@@ -9,12 +9,16 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Response
 
 from tazko.core.deps import CompanyDep, CurrentUser
-from tazko.modules.checklists import service
+from tazko.modules.checklists import items, service
 from tazko.modules.checklists.schemas import (
     ChecklistIn,
     ChecklistOut,
     ChecklistPatch,
     ChecklistPosition,
+    ItemIn,
+    ItemOut,
+    ItemPatch,
+    ItemPosition,
 )
 
 router = APIRouter(prefix="/api/orgs/{slug}/projects/{project_id}/boards/{board_id}")
@@ -98,3 +102,64 @@ def delete_checklist(
 ) -> None:
     """The checklist and its items."""
     service.delete_checklist(_at(company, user, project_id, board_id), checklist_id)
+
+
+@router.post("/checklists/{checklist_id}/items", status_code=201)
+def add_item(
+    project_id: RowId,
+    board_id: RowId,
+    checklist_id: RowId,
+    body: ItemIn,
+    response: Response,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> ItemOut:
+    made = items.add_item(_at(company, user, project_id, board_id), checklist_id, body.text)
+    response.headers["Location"] = (
+        f"{_here(company, project_id, board_id)}/checklist-items/{made.id}"
+    )
+    return ItemOut.of(made)
+
+
+@router.patch("/checklist-items/{item_id}")
+def update_item(
+    project_id: RowId,
+    board_id: RowId,
+    item_id: RowId,
+    body: ItemPatch,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> ItemOut:
+    changed = items.update_item(
+        _at(company, user, project_id, board_id), item_id, text=body.text, done=body.done
+    )
+    return ItemOut.of(changed)
+
+
+@router.put("/checklist-items/{item_id}/position")
+def move_item(
+    project_id: RowId,
+    board_id: RowId,
+    item_id: RowId,
+    body: ItemPosition,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> ItemOut:
+    moved = items.move_item(
+        _at(company, user, project_id, board_id),
+        item_id,
+        checklist_id=body.checklist_id,
+        after_id=body.after_id,
+    )
+    return ItemOut.of(moved)
+
+
+@router.delete("/checklist-items/{item_id}", status_code=204)
+def delete_item(
+    project_id: RowId,
+    board_id: RowId,
+    item_id: RowId,
+    company: CompanyDep,
+    user: CurrentUser,
+) -> None:
+    items.delete_item(_at(company, user, project_id, board_id), item_id)

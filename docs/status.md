@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-01 · `dev` at f31c097 (labels, part 2a) · no open PRs · M2-04 part 2b on `feature/card-people-api` (local, not pushed)
+Updated 2026-12-01 · `dev` at d336abb (#89) · open PR #90 (part 3c)
 
 ## Now
 
@@ -13,24 +13,24 @@ M2 · Core boards (release 0.2.0):
 - M2-01 tenant schema and ranks: merged (#60).
 - M2-02 projects and permissions: every part merged (#61, #62, cleanup #63 to #67, screens #68 to #71).
 - M2-03 board UI: every part merged (#72 to #76, #79, #81 to #84). The task row in M2.md is not ticked yet.
-- M2-04 card dialog, in parts (M2.md, "M2-04 parts", D50, D51): three API parts (1 details; 2a labels, 2b people on a card; 3 checklists and comments with tenant migration 0003), then three dialog screens.
+- M2-04 card dialog, in parts (M2.md, "M2-04 parts", D50 to D53): API parts 1 details, 2a labels, 2b people, 3a schema (tenant migration 0003), 3b checklists, 3c items and tile counts, 3d comments; then three dialog screens.
   - Part 1, card details API: merged (#85). The "Done when" test (`test_card_details.py::test_script_and_event_attributes_never_reach_another_browser`) is in.
-  - Part 2a, labels API (D51): merged (f31c097 on `dev`).
-  - Part 2b, people on a card (D52): two commits on `feature/card-people-api` (89bb655, 7338901), cut from `dev` at f31c097, not pushed. `PUT` and `DELETE .../cards/{id}/members/{person_id}` (204) in `cards/people.py`; only people who open the board are assigned (404 for anyone else, 409 `OBSERVER_NOT_ASSIGNED` for an observer); every card read carries `member_ids`; `card.assigned` and `card.unassigned` events. A place on a card ends with the view: restricting a board, a project owner made member (also their stars on unlisted restricted boards, missed before), or becoming an observer. `boards.role_on_board` is the shared check.
-  - scripts/ci.sh green (172 vitest, 777 pytest, 97.0% coverage). Backend only; e2e not run (no web change).
-  - Reviewer agent ran (M2, base `origin/dev`): one should (an owner made member kept places on restricted boards that do not list them) and three nits (closed board DELETE, observer re-read, constant order), all fixed in 7338901. Security agent not needed (no auth, core, tokens, uploads, WebSocket or shared/api). Size: about 480 changed lines, 300 of them tests.
+  - Parts 2a and 2b, labels and people on a card: merged (f31c097, #87).
+  - Parts 3a to 3c (D53; the owner chose stacked PRs over one big one): 3a schema (tenant migration 0003) merged (#88); 3b checklists API merged (#89); 3c items and tile counts in PR #90 (`feature/checklist-items`, `dev` merged in after the squashes): `checklists/items.py`, add under `.../checklists/{id}/items`, edit, tick, reorder (also across checklists of the card) and delete under `.../checklist-items/{id}`, at most 200 per checklist, every card read carries `checklist_items` and `checklist_done`. scripts/ci.sh green.
+  - Reviewed before the split (reviewer, schema-reviewer, review-migration on the one-branch version) and every finding fixed: comments stay on their card, a missing checklist is a foreign key error, `after_id` in move events, `done_at` in the item index, one checklist's items read alone, tile counts going down tested, one body model for create and rename. The split only moved code (items into items.py; `require_checklist` and `record_change` made public for it); the reviewers did not run again on the three branches.
+  - The one-branch version is kept on local `wip-checklists-all` until the three merge.
 
 ## Next
 
-1. Owner: push `feature/card-people-api` and open its PR into `dev` (or say so and the agent does it); merge. Tick M2-03 in M2.md if the owner agrees it is done.
-2. M2-04 part 3: checklists and comments API (tenant migration 0003; reserve the number in M2.md first).
+1. Owner: merge #90 into `dev`, then delete `feature/card-content-schema`, `feature/checklists-api` and `feature/checklist-items`. Tick M2-03 in M2.md if the owner agrees it is done.
+2. M2-04 part 3d: comments API (no migration; settle who may change a comment with no author).
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
-4. Owner: delete the merged branches `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`.
+4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`; after 3c merges, local `wip-checklists-all`.
 
 ## Waiting on the owner
 
 - Q2 (M1.md): list a suspended company in the switcher, greyed. Built that way (D30); still proposed.
-- D23, D25, D27 to D33, D36 to D46 and D48 to D52 are proposed, not decided.
+- D23, D25, D27 to D33, D36 to D46 and D48 to D53 are proposed, not decided.
 - Claude setup: turn off the plugins and connectors this project does not use (list in the Claude setup PR).
 - Real design tokens: design/tokens.css is still the placeholder, so colours and font differ from the prototype (M1.md, Visual check).
 

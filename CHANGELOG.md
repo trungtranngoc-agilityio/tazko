@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- Checklist items: `POST .../checklists/{id}/items` adds one (at most 200 per checklist); `PATCH`, `PUT .../position` and `DELETE` on `.../checklist-items/{id}` edit or tick, reorder (also into another checklist of the card) and delete one. Every card in the API now carries `checklist_items` and `checklist_done`. Observers only read.
 - Checklists on a card: `GET` and `POST .../cards/{id}/checklists` read and add them (at most 20 per card); `PATCH`, `PUT .../position` and `DELETE` on `.../checklists/{id}` rename, reorder and delete one. Observers only read.
 - People on a card: `PUT` and `DELETE .../cards/{id}/members/{person_id}` assign someone who may open the board or take them off (an observer is 409 `OBSERVER_NOT_ASSIGNED`). Every card in the API now carries `member_ids`. Restricting a board, a project owner made member, or becoming an observer takes people off the cards (and stars) they can no longer open.
 - Board labels under `.../boards/{board_id}/labels`: list, create, rename, recolour and delete (a name may be empty; at most 100 per board, 409 `TOO_MANY_LABELS`). `PUT` and `DELETE .../cards/{id}/labels/{label_id}` put a label on a card or take it off. Every card in the API now carries `label_ids`. Observers only read.
