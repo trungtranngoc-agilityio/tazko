@@ -28,6 +28,7 @@ Rules:
 | `admin`    | Console pages that read across modules (`/admin/api`)        |
 | `projects` | Projects, members, roles and the permission matrix           |
 | `boards`   | Boards in a project, restricted boards, stars                |
-| `cards`    | Lists and cards on a board: add, rename, move, archive; labels on a card (labels.py) |
+| `cards`    | Lists and cards on a board: add, rename, move, archive; labels (labels.py) and people (people.py) on a card |
 | `labels`   | A board's labels: make, change, delete                       |
+| `checklists` | Checklists on a card: add, rename, reorder, delete |
 """

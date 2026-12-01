@@ -91,6 +91,19 @@ def _live_card(conn: sqlite3.Connection, board_id: int, card_id: int) -> Card:
     return found
 
 
+def require_readable_card(conn: sqlite3.Connection, at: Where, card_id: int) -> Card:
+    """Inside the caller's transaction: may open this board, and the card is on
+    it, in any state. For reading the card's parts (checklists, comments)."""
+    _open(conn, at)
+    return _card(conn, at.board_id, card_id)
+
+
+def touch_card(conn: sqlite3.Connection, card_id: int, now: str) -> None:
+    """Inside the caller's transaction: a change to a card's parts is activity
+    on the card, for card aging."""
+    repo.touch_card(conn, card_id, now)
+
+
 def require_changeable_card(conn: sqlite3.Connection, at: Where, card_id: int) -> Card:
     """Inside the caller's transaction: may change cards on this open board, and
     the card is open in an open list. For the card's parts (labels, people)."""
