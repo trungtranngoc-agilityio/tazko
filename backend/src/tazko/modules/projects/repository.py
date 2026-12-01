@@ -202,9 +202,21 @@ def add_member(
     )
 
 
+_PROJECT_CARDS = (
+    "SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id"
+    " JOIN boards b ON b.id = l.board_id WHERE b.project_id = ?"
+)
+# Restricted boards of the project that do not list the person (bound: person, project).
+_UNLISTED_BOARDS = (
+    "SELECT b.id FROM boards b WHERE b.project_id = ? AND b.restricted = 1"
+    " AND NOT EXISTS (SELECT 1 FROM board_access a WHERE a.board_id = b.id AND a.person_id = ?)"
+)
+
+
 def set_role(conn: sqlite3.Connection, *, project_id: int, person_id: int, role: str) -> None:
-    """An observer is never on a card, so becoming one takes the person off
-    the project's cards."""
+    """A star or a place on a card never outlives the view: a role below owner
+    loses the restricted boards that do not list the person, and an observer
+    is never on a card at all."""
     conn.execute(
         "UPDATE project_members SET role = ? WHERE project_id = ? AND person_id = ?",
         (role, project_id, person_id),
@@ -214,12 +226,18 @@ def set_role(conn: sqlite3.Connection, *, project_id: int, person_id: int, role:
             f"DELETE FROM card_members WHERE person_id = ? AND card_id IN ({_PROJECT_CARDS})",  # noqa: S608 (a fixed subquery; values are bound)
             (person_id, project_id),
         )
-
-
-_PROJECT_CARDS = (
-    "SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id"
-    " JOIN boards b ON b.id = l.board_id WHERE b.project_id = ?"
-)
+    if role != "owner":
+        unlisted = (person_id, project_id, person_id)
+        conn.execute(
+            f"DELETE FROM board_stars WHERE person_id = ? AND board_id IN ({_UNLISTED_BOARDS})",  # noqa: S608 (a fixed subquery; values are bound)
+            unlisted,
+        )
+        conn.execute(
+            "DELETE FROM card_members WHERE person_id = ? AND card_id IN"  # noqa: S608 (a fixed subquery; values are bound)
+            " (SELECT c.id FROM cards c JOIN lists l ON l.id = c.list_id"
+            f" WHERE l.board_id IN ({_UNLISTED_BOARDS}))",
+            unlisted,
+        )
 
 
 def owner_count(conn: sqlite3.Connection, project_id: int) -> int:

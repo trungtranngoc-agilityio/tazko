@@ -174,6 +174,7 @@ def test_an_observer_reads_people_but_cannot_change_them(
     for method in ("PUT", "DELETE"):
         got = write(client, method, f"{board}/cards/{card}/members/{pia.id}")
         assert got.status_code == 403, method
+    assert people_on(client, board, card) == [pia.id]
     assert len(event_types(tenants)) == events
 
 
@@ -192,8 +193,9 @@ def test_a_closed_board_an_archived_card_or_list_refuse_people_changes(
         assert (on_card.status_code, on_card.json()["error"]["code"]) == (409, "CARD_ARCHIVED")
         assert (in_list.status_code, in_list.json()["error"]["code"]) == (409, "LIST_ARCHIVED")
     write(client, "PATCH", board, {"archived": True})
-    closed = write(client, "PUT", f"{board}/cards/{open_card}/members/{max_.id}")
-    assert (closed.status_code, closed.json()["error"]["code"]) == (409, "BOARD_CLOSED")
+    for method in ("PUT", "DELETE"):
+        closed = write(client, method, f"{board}/cards/{open_card}/members/{max_.id}")
+        assert (closed.status_code, closed.json()["error"]["code"]) == (409, "BOARD_CLOSED")
 
 
 def test_a_hidden_board_hides_its_cards_people(
@@ -259,3 +261,35 @@ def test_becoming_an_observer_unassigns_them_from_the_projects_cards(
 
     assert people_on(client, board, card) == []
     assert people_on(client, elsewhere, kept) == [max_.id]
+
+
+def test_an_owner_made_member_comes_off_restricted_boards_they_are_not_listed_on(
+    client: TestClient,
+    google: FakeGoogle,
+    tenants: Tenants,
+    pia: User,
+    max_: User,
+    launch: int,
+) -> None:
+    """Their cards and star there go; open boards and boards that list them keep theirs."""
+    join(client, google, launch, max_, "owner", by=pia)
+    secret, listed, open_ = (make_board(client, launch, n) for n in ("Secret", "Listed", "Open"))
+    cards = {path: a_card(client, path) for path in (secret, listed, open_)}
+    for path, card in cards.items():
+        write(client, "PUT", f"{path}/cards/{card}/members/{max_.id}")
+    as_(client, google, max_)
+    for path in cards:
+        write(client, "PUT", f"{path}/star")
+    as_(client, google, pia)
+    write(client, "PUT", f"{secret}/access", {"restricted": True, "people": []})
+    write(client, "PUT", f"{listed}/access", {"restricted": True, "people": [max_.id]})
+
+    write(client, "PATCH", f"{BASE}/{launch}/members/{max_.id}", {"role": "member"})
+
+    assert people_on(client, secret, cards[secret]) == []
+    assert people_on(client, listed, cards[listed]) == [max_.id]
+    assert people_on(client, open_, cards[open_]) == [max_.id]
+    starred = company_rows(
+        tenants, "SELECT count(*) FROM board_stars WHERE person_id = ?", max_.id
+    )[0][0]
+    assert starred == 2
