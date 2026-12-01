@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-01 · `dev` at 08a09e4 (#87) · no open PRs · M2-04 parts 3a to 3c on three stacked local branches (not pushed)
+Updated 2026-12-01 · `dev` at d336abb (#89) · open PR #90 (part 3c)
 
 ## Now
 
@@ -16,16 +16,13 @@ M2 · Core boards (release 0.2.0):
 - M2-04 card dialog, in parts (M2.md, "M2-04 parts", D50 to D53): API parts 1 details, 2a labels, 2b people, 3a schema (tenant migration 0003), 3b checklists, 3c items and tile counts, 3d comments; then three dialog screens.
   - Part 1, card details API: merged (#85). The "Done when" test (`test_card_details.py::test_script_and_event_attributes_never_reach_another_browser`) is in.
   - Parts 2a and 2b, labels and people on a card: merged (f31c097, #87).
-  - Parts 3a to 3c (D53; the owner chose stacked PRs over one big one): three stacked local branches, not pushed, each with scripts/ci.sh green:
-    - `feature/card-content-schema` (f8e71bd, from `dev` 08a09e4): tenant migration 0003 (`readers: 1`; checklists, checklist_items, comments) and the checklist and item rank scopes. About 320 lines, 235 of them tests.
-    - `feature/checklists-api` (f6bf41b, on the schema branch): module `checklists`; read and add under `.../cards/{id}/checklists`, rename, reorder and delete under `.../checklists/{id}`; at most 20 per card. About 750 lines, 270 of them tests.
-    - `feature/checklist-items` (on the checklists branch): `checklists/items.py`; add under `.../checklists/{id}/items`, edit, tick, reorder (also across checklists of the card) and delete under `.../checklist-items/{id}`; at most 200 per checklist; every card read carries `checklist_items` and `checklist_done`. About 620 lines, 320 of them tests. 840 pytest, 97.2% coverage.
+  - Parts 3a to 3c (D53; the owner chose stacked PRs over one big one): 3a schema (tenant migration 0003) merged (#88); 3b checklists API merged (#89); 3c items and tile counts in PR #90 (`feature/checklist-items`, `dev` merged in after the squashes): `checklists/items.py`, add under `.../checklists/{id}/items`, edit, tick, reorder (also across checklists of the card) and delete under `.../checklist-items/{id}`, at most 200 per checklist, every card read carries `checklist_items` and `checklist_done`. scripts/ci.sh green.
   - Reviewed before the split (reviewer, schema-reviewer, review-migration on the one-branch version) and every finding fixed: comments stay on their card, a missing checklist is a foreign key error, `after_id` in move events, `done_at` in the item index, one checklist's items read alone, tile counts going down tested, one body model for create and rename. The split only moved code (items into items.py; `require_checklist` and `record_change` made public for it); the reviewers did not run again on the three branches.
   - The one-branch version is kept on local `wip-checklists-all` until the three merge.
 
 ## Next
 
-1. Owner: push the three branches and open the stacked PRs (schema into `dev`, checklists into the schema branch, items into the checklists branch), or say so and the agent does it; merge from the bottom, retargeting each next PR to `dev` before deleting its base (Housekeeping). Tick M2-03 in M2.md if the owner agrees it is done.
+1. Owner: merge #90 into `dev`, then delete `feature/card-content-schema`, `feature/checklists-api` and `feature/checklist-items`. Tick M2-03 in M2.md if the owner agrees it is done.
 2. M2-04 part 3d: comments API (no migration; settle who may change a comment with no author).
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
 4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`; after 3c merges, local `wip-checklists-all`.
