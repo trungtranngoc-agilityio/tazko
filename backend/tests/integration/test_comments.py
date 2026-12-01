@@ -127,6 +127,8 @@ def test_the_author_edits_and_deletes_their_comment(
     monkeypatch.setattr(comments_service, "now_iso", lambda: "2099-02-02T00:00:00.000Z")
 
     edited = write(client, "PATCH", f"{board}/comments/{comment}", {"body": "Fixed"})
+    after_edit = client.get(f"{board}/cards/{card}").json()["updated_at"]
+    monkeypatch.setattr(comments_service, "now_iso", lambda: "2099-03-03T00:00:00.000Z")
     gone = write(client, "DELETE", f"{board}/comments/{comment}")
 
     assert (edited.status_code, edited.json()["body"]) == (200, "Fixed")
@@ -134,7 +136,11 @@ def test_the_author_edits_and_deletes_their_comment(
     assert gone.status_code == 204
     assert bodies(client, board, card) == []
     assert event_types(tenants)[-2:] == ["comment.edited", "comment.deleted"]
-    assert "body" not in payloads(tenants, "comment.deleted")[-1]
+    assert after_edit == "2099-02-02T00:00:00.000Z"
+    assert client.get(f"{board}/cards/{card}").json()["updated_at"] == "2099-03-03T00:00:00.000Z"
+    ids = {"card_id": card, "comment_id": comment}
+    assert payloads(tenants, "comment.edited")[-1] == ids
+    assert payloads(tenants, "comment.deleted")[-1] == ids
 
 
 def test_saving_the_same_text_writes_nothing(
@@ -169,19 +175,22 @@ def test_nobody_edits_or_deletes_someone_elses_comment(
 
 
 def test_a_comment_whose_author_is_gone_stays_and_shows_no_author(
-    client: TestClient, tenants: Tenants, board: str
+    client: TestClient, google: FakeGoogle, tenants: Tenants, pia: User, max_: User, board: str
 ) -> None:
+    """Max writes it, then his copy in the company file is removed; Pia, the
+    project owner, still reads it and cannot change it."""
     card = a_card(client, board)
     comment = add_comment(client, board, card, "Old")
-    tenants.get("acme").db.write(
-        lambda c: c.execute("UPDATE comments SET author_id = NULL WHERE id = ?", (comment,))
-    )
+    tenants.get("acme").db.write(lambda c: c.execute("DELETE FROM people WHERE id = ?", (max_.id,)))
+    as_(client, google, pia)
 
     shown = client.get(f"{board}/cards/{card}/comments").json()["items"][0]
     edit = write(client, "PATCH", f"{board}/comments/{comment}", {"body": "New"})
+    delete = write(client, "DELETE", f"{board}/comments/{comment}")
 
     assert (shown["body"], shown["author"]) == ("Old", None)
-    assert (edit.status_code, edit.json()["error"]["code"]) == (403, "NOT_YOUR_COMMENT")
+    for got in (edit, delete):
+        assert (got.status_code, got.json()["error"]["code"]) == (403, "NOT_YOUR_COMMENT")
 
 
 @pytest.mark.parametrize(
@@ -193,6 +202,8 @@ def test_a_comment_whose_author_is_gone_stays_and_shows_no_author(
         ("POST", {"body": "Hi", "author_id": 1}),
         ("PATCH", {}),
         ("PATCH", {"body": None}),
+        ("PATCH", {"body": "   "}),
+        ("PATCH", {"body": "x" * 10_001}),
     ],
 )
 def test_a_comment_must_be_well_formed(

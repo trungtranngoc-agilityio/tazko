@@ -36,5 +36,5 @@ Every error body is:
 ## Bodies
 - Responses are Pydantic models from the module's schemas.py. Never return token hashes, session ids, `google_sub` or another company's data.
 - Times are UTC ISO 8601 with `Z`. Ids are integers inside one company file.
-- Every list is bounded: `limit` (default 50, max 200) with a keyset cursor (`after`), or a fixed small cap documented on the route.
+- Every list is bounded: `limit` (default 50, max 200) with a keyset cursor (`after`; `before` for a newest-first list such as the audit log and comments, answering `{items, next}`), or a fixed small cap documented on the route.
 - Filters and sort fields come from an allow list, never raw column names.
