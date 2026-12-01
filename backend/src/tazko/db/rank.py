@@ -1,4 +1,5 @@
-"""Fractional ranks for ordered rows: lists on a board, cards in a list.
+"""Fractional ranks for ordered rows: lists on a board, cards in a list,
+checklists on a card, items in a checklist.
 
 A rank is a base-62 fraction (0-9A-Za-z) that sorts as plain text and never
 ends in "0". A move writes one row; when keys grow past REBALANCE_AT, the
@@ -15,15 +16,17 @@ from typing import Literal
 DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 BASE = len(DIGITS)
 VALUE = {digit: value for value, digit in enumerate(DIGITS)}
-MAX_LENGTH = 32  # the CHECK on lists.rank and cards.rank (tenant migration 0002)
+MAX_LENGTH = 32  # the CHECK on every rank column (tenant migrations 0002 and 0003)
 REBALANCE_AT = 24  # a rebalance leaves keys of 3 characters for up to 238 000 rows
 
-type Kind = Literal["list", "card"]
+type Kind = Literal["list", "card", "checklist", "item"]
 
 # Table and the column that groups its rows. SQL below is built only from these.
 SCOPES: dict[Kind, tuple[str, str]] = {
     "list": ("lists", "board_id"),
     "card": ("cards", "list_id"),
+    "checklist": ("checklists", "card_id"),
+    "item": ("checklist_items", "checklist_id"),
 }
 
 
