@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- A card tile opens the card in a dialog over the board, with the card in the address so a reload opens it again: owners and members rename it, mark it done and write its description with a formatting toolbar (bold, italic, strikethrough, heading, quote, lists, code, links); observers only read it.
 - Comments on a card: `GET .../cards/{id}/comments` reads them newest first (`limit`, `before`, `{items, next}`), `POST` writes one (plain text, at most 10000 characters); `PATCH` and `DELETE .../comments/{id}` edit or delete your own (403 `NOT_YOUR_COMMENT` for anyone else's). Every card in the API now carries `comments`, the count. Observers only read.
 - Checklist items: `POST .../checklists/{id}/items` adds one (at most 200 per checklist); `PATCH`, `PUT .../position` and `DELETE` on `.../checklist-items/{id}` edit or tick, reorder (also into another checklist of the card) and delete one. Every card in the API now carries `checklist_items` and `checklist_done`. Observers only read.
 - Checklists on a card: `GET` and `POST .../cards/{id}/checklists` read and add them (at most 20 per card); `PATCH`, `PUT .../position` and `DELETE` on `.../checklists/{id}` rename, reorder and delete one. Observers only read.

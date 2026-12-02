@@ -1,10 +1,20 @@
 import { useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { ApiError } from "@/shared/api";
 import { errorText, t } from "@/shared/i18n";
 import { Icon } from "@/shared/ui/Icon";
 import { Toast } from "@/shared/ui/Toast";
-import { archiveList, createCard, createList, renameList, type BoardRef, type List } from "../api";
+import {
+  archiveList,
+  createCard,
+  createList,
+  renameList,
+  type BoardRef,
+  type CardDetail,
+  type List,
+} from "../api";
 import { useBoardDrag } from "../useBoardDrag";
+import { CardDialog } from "./CardDialog";
 import { Composer } from "./Composer";
 import { ListColumn } from "./ListColumn";
 
@@ -14,7 +24,8 @@ type Open = { kind: "card"; listId: number } | { kind: "list" } | null;
 /** The lists of a board side by side (prototype .lists), with Add another
  * list at the end. New lists and cards go last, where the server puts them;
  * an archived list can be taken back from the note that says so. Cards and
- * lists are dragged into place; a dashed slot shows where they would land. */
+ * lists are dragged into place; a dashed slot shows where they would land.
+ * A tile opens its card; the card id stays in the address (`?card=`). */
 export function BoardLists({
   slug,
   board,
@@ -31,6 +42,27 @@ export function BoardLists({
   const [problem, setProblem] = useState<string | null>(null);
   const [archived, setArchived] = useState<{ note: number; listId: number } | null>(null);
   const notes = useRef(0);
+  const [params, setParams] = useSearchParams();
+  const opened = cardParam(params.get("card"));
+  // Replaced, not pushed: Back leaves the board, as it did before the card opened.
+  const showCard = (cardId: number | null) =>
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        if (cardId === null) next.delete("card");
+        else next.set("card", String(cardId));
+        return next;
+      },
+      { replace: true },
+    );
+  // Only the tile's own fields: the board keeps no descriptions.
+  const cardChanged = ({ title, done_at, updated_at, id }: CardDetail) =>
+    setLists((all) =>
+      all.map((l) => ({
+        ...l,
+        cards: l.cards.map((c) => (c.id === id ? { ...c, title, done_at, updated_at } : c)),
+      })),
+    );
   const say = (error: unknown) =>
     setProblem(errorText(error instanceof ApiError ? error.code : "UNKNOWN"));
   async function attempt(action: () => Promise<void>): Promise<boolean> {
@@ -113,6 +145,7 @@ export function BoardLists({
               onRename={(name) => rename(list.id, name)}
               onAddCard={(title) => addCard(list.id, title)}
               onArchive={() => archive(list.id)}
+              onOpenCard={showCard}
             />
           </ListSlot>
         ))}
@@ -141,6 +174,18 @@ export function BoardLists({
             </button>
           ))}
       </div>
+      {opened !== null && (
+        <CardDialog
+          key={opened}
+          slug={slug}
+          board={board}
+          cardId={opened}
+          listName={(listId) => lists.find((l) => l.id === listId)?.name}
+          editable={editable}
+          onClose={() => showCard(null)}
+          onChanged={cardChanged}
+        />
+      )}
       {archived && (
         <Toast
           key={archived.note}
@@ -176,4 +221,10 @@ function ListPlaceholder() {
 // Ranks sort as plain text, the way the server orders the lists.
 function inRankOrder(lists: List[]): List[] {
   return lists.sort((a, b) => (a.rank < b.rank ? -1 : a.rank > b.rank ? 1 : 0));
+}
+
+// A card id from the address, or null when there is none or it is not one.
+function cardParam(value: string | null): number | null {
+  const id = Number(value);
+  return value && Number.isSafeInteger(id) && id > 0 ? id : null;
 }

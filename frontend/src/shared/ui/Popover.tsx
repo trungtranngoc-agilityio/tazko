@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { typingIn } from "@/shared/lib/typing";
 import { Icon } from "./Icon";
 
 /**
@@ -33,10 +34,8 @@ export function Popover({
     // the page, and Escape must still close the panel then. Escape in a field
     // outside the panel belongs to that field.
     const escape = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      const field = target.isContentEditable || ["INPUT", "TEXTAREA"].includes(target.tagName);
       if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (field && !panel.current?.contains(target)) return;
+      if (typingIn(event.target) && !panel.current?.contains(event.target as Node)) return;
       close.current();
     };
     document.addEventListener("pointerdown", away);
