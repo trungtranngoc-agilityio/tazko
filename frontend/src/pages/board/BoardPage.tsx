@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { BoardHeader, editsCards, getBoard, type Board } from "@/features/boards";
-import { BoardLists, boardLists, type List } from "@/features/cards";
+import { BoardLists, boardLabels, boardLists, type Label, type List } from "@/features/cards";
 import { useCompany } from "@/features/orgs";
 import { project as loadProject, type Project } from "@/features/projects";
 import { errorText, t } from "@/shared/i18n";
@@ -18,15 +18,15 @@ export function BoardPage() {
   const key = `${slug}:${projectId}:${boardId}`;
   const [project, reloadProject] = useAsync(() => loadProject(slug, projectId), `project:${key}`);
   const [board, reloadBoard] = useAsync(() => getBoard(slug, projectId, boardId), `board:${key}`);
-  const [lists, reloadLists] = useAsync(
-    () => boardLists(slug, { id: boardId, project_id: projectId }),
-    `lists:${key}`,
-  );
-  const states = [project, board, lists];
+  const at = { id: boardId, project_id: projectId };
+  const [lists, reloadLists] = useAsync(() => boardLists(slug, at), `lists:${key}`);
+  const [labels, reloadLabels] = useAsync(() => boardLabels(slug, at), `labels:${key}`);
+  const states = [project, board, lists, labels];
   const reload = () => {
     if (project.kind === "failed") reloadProject();
     if (board.kind === "failed") reloadBoard();
     if (lists.kind === "failed") reloadLists();
+    if (labels.kind === "failed") reloadLabels();
   };
   const failed = states.find((s) => s.kind === "failed");
 
@@ -54,7 +54,12 @@ export function BoardPage() {
       </div>
     );
   }
-  if (project.kind !== "ready" || board.kind !== "ready" || lists.kind !== "ready") {
+  if (
+    project.kind !== "ready" ||
+    board.kind !== "ready" ||
+    lists.kind !== "ready" ||
+    labels.kind !== "ready"
+  ) {
     return (
       <p role="status" className="p-7 text-muted">
         {t("session.loading")}
@@ -69,6 +74,7 @@ export function BoardPage() {
       project={project.value}
       board={board.value}
       lists={lists.value}
+      labels={labels.value}
     />
   );
 }
@@ -79,12 +85,14 @@ function Screen({
   project,
   board: loaded,
   lists,
+  labels,
 }: {
   slug: string;
   company: string;
   project: Project;
   board: Board;
   lists: List[];
+  labels: Label[];
 }) {
   const [board, setBoard] = useState(loaded);
   return (
@@ -96,7 +104,13 @@ function Screen({
         board={board}
         onChange={setBoard}
       />
-      <BoardLists slug={slug} board={board} lists={lists} editable={editsCards(project, board)} />
+      <BoardLists
+        slug={slug}
+        board={board}
+        lists={lists}
+        labels={labels}
+        editable={editsCards(project, board)}
+      />
     </div>
   );
 }

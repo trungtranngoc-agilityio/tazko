@@ -11,6 +11,7 @@ import {
   renameList,
   type BoardRef,
   type CardDetail,
+  type Label,
   type List,
 } from "../api";
 import { useBoardDrag } from "../useBoardDrag";
@@ -30,14 +31,17 @@ export function BoardLists({
   slug,
   board,
   lists: loaded,
+  labels: loadedLabels,
   editable,
 }: {
   slug: string;
   board: BoardRef;
   lists: List[];
+  labels: Label[];
   editable: boolean;
 }) {
   const [lists, setLists] = useState(loaded);
+  const [labels, setLabels] = useState(loadedLabels);
   const [open, setOpen] = useState<Open>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [archived, setArchived] = useState<{ note: number; listId: number } | null>(null);
@@ -56,15 +60,13 @@ export function BoardLists({
       { replace: true },
     );
   // Only the tile's own fields: the board keeps no descriptions.
-  const cardChanged = ({ title, done_at, due_at, cover_color, updated_at, id }: CardDetail) =>
+  const cardChanged = (card: CardDetail) => {
+    const { id, title, done_at, due_at, cover_color, label_ids, updated_at } = card;
+    const tile = { title, done_at, due_at, cover_color, label_ids, updated_at };
     setLists((all) =>
-      all.map((l) => ({
-        ...l,
-        cards: l.cards.map((c) =>
-          c.id === id ? { ...c, title, done_at, due_at, cover_color, updated_at } : c,
-        ),
-      })),
+      all.map((l) => ({ ...l, cards: l.cards.map((c) => (c.id === id ? { ...c, ...tile } : c)) })),
     );
+  };
   const say = (error: unknown) =>
     setProblem(errorText(error instanceof ApiError ? error.code : "UNKNOWN"));
   async function attempt(action: () => Promise<void>): Promise<boolean> {
@@ -136,6 +138,7 @@ export function BoardLists({
           <ListSlot key={list.id} show={spot?.kind === "list" && spot.before === list.id}>
             <ListColumn
               list={list}
+              labels={labels}
               editable={editable}
               draggable={canDrag}
               lifted={lifted}
@@ -183,6 +186,8 @@ export function BoardLists({
           board={board}
           cardId={opened}
           listName={(listId) => lists.find((l) => l.id === listId)?.name}
+          labels={labels}
+          onLabels={setLabels}
           editable={editable}
           onClose={() => showCard(null)}
           onChanged={cardChanged}

@@ -3,7 +3,7 @@ import { t } from "@/shared/i18n";
 import { Icon } from "@/shared/ui/Icon";
 import { InlineEdit } from "@/shared/ui/InlineEdit";
 import { Popover } from "@/shared/ui/Popover";
-import type { List } from "../api";
+import type { Label, List } from "../api";
 import type { Drag } from "../drag";
 import { CardTile } from "./CardTile";
 import { Composer } from "./Composer";
@@ -14,6 +14,7 @@ import { Composer } from "./Composer";
  * `cardSpot` is where a dragged card would land (a card id, or null for last). */
 export function ListColumn({
   list,
+  labels,
   editable,
   draggable,
   lifted,
@@ -28,6 +29,7 @@ export function ListColumn({
   onOpenCard,
 }: {
   list: List;
+  labels: Label[];
   editable: boolean;
   draggable: boolean;
   lifted: Drag | null;
@@ -145,6 +147,7 @@ export function ListColumn({
             {cardSpot === card.id && <CardPlaceholder />}
             <CardTile
               card={card}
+              labels={labels}
               draggable={drags}
               lifted={lifted?.kind === "card" && lifted.id === card.id}
               onDragStart={(e) => onDragStart({ kind: "card", id: card.id }, e)}

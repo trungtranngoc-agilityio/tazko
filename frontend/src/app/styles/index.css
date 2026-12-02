@@ -173,7 +173,7 @@ body {
   background: #1e6fb8;
 }
 
-/* Card covers (prototype LCOL), by the keys in shared/lib/palette.ts. */
+/* Card covers and labels (prototype LCOL), by the keys in shared/lib/palette.ts. */
 .swatch-indigo {
   background: #4b4fd8;
 }
@@ -197,6 +197,13 @@ body {
 }
 .swatch-orange {
   background: #e2762b;
+}
+/* Text on a label: white, and dark on amber, where white is hard to read. */
+.swatch-ink {
+  color: #fff;
+}
+.swatch-amber.swatch-ink {
+  color: #2b2100;
 }
 
 /* A card description, shown and edited (prototype .desc and .rte-ed). */

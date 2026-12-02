@@ -56,6 +56,11 @@ const card = (id: number, listId: number, title: string) => ({
   created_at: "2026-11-03T10:00:00.000Z",
   updated_at: "2026-11-03T10:00:00.000Z",
   archived_at: null,
+  label_ids: [],
+  member_ids: [],
+  checklist_items: 0,
+  checklist_done: 0,
+  comments: 0,
 });
 const list = (id: number, name: string, cards: ReturnType<typeof card>[] = []) => ({
   id,
@@ -80,6 +85,7 @@ function signedIn(routes: Routes = {}): Call[] {
     [`GET ${P}`]: { status: 200, body: project() },
     [`GET ${B}`]: { status: 200, body: board() },
     [`GET ${B}/lists`]: { status: 200, body: LISTS },
+    [`GET ${B}/labels`]: { status: 200, body: [] },
     ...routes,
   });
 }
