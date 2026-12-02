@@ -14,6 +14,19 @@ export interface Card {
   archived_at: string | null;
 }
 
+/** A card as its dialog shows it: the tile's fields and the description,
+ * HTML the server has already cleaned to its allow-list. */
+export interface CardDetail extends Card {
+  description: string;
+}
+
+/** What one change to a card sends; only the fields given change. */
+export interface CardChange {
+  title?: string;
+  description?: string;
+  done?: boolean;
+}
+
 /** A list with its open cards in order. */
 export interface List {
   id: number;
@@ -100,4 +113,17 @@ export function moveCard(
     `${at(slug, board)}/cards/${cardId}/position`,
     json("PUT", { list_id: listId, after_id: afterId }),
   );
+}
+
+export function getCard(slug: string, board: BoardRef, cardId: number): Promise<CardDetail> {
+  return api<CardDetail>(`${at(slug, board)}/cards/${cardId}`);
+}
+
+export function updateCard(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  change: CardChange,
+): Promise<CardDetail> {
+  return api<CardDetail>(`${at(slug, board)}/cards/${cardId}`, json("PATCH", change));
 }

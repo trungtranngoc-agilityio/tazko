@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "@/shared/api";
+import { errorText, t } from "@/shared/i18n";
+import { useAsync } from "@/shared/lib/useAsync";
+import { Icon } from "@/shared/ui/Icon";
+import { InlineEdit } from "@/shared/ui/InlineEdit";
+import { getCard, updateCard, type BoardRef, type CardChange, type CardDetail } from "../api";
+import { Description, SectionHeading } from "./Description";
+
+/**
+ * A card opened over its board (prototype #cmov .cm): two columns that scroll
+ * on their own, the details on the left and comments on the right. Close,
+ * Escape outside a field, or a press beside the dialog closes it. Where the
+ * person may not change cards, it only reads.
+ */
+export function CardDialog({
+  slug,
+  board,
+  cardId,
+  listName,
+  editable,
+  onClose,
+  onChanged,
+}: {
+  slug: string;
+  board: BoardRef;
+  cardId: number;
+  listName: (listId: number) => string | undefined;
+  editable: boolean;
+  onClose: () => void;
+  onChanged: (card: CardDetail) => void;
+}) {
+  const [loaded] = useAsync(() => getCard(slug, board, cardId), `${board.id}:${cardId}`);
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    box.current?.focus();
+    // Escape in a field belongs to that field (a title being renamed, the editor).
+    const escape = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement;
+      const field =
+        ["INPUT", "TEXTAREA"].includes(target.tagName) ||
+        target.closest('[contenteditable="true"]') !== null;
+      if (event.key === "Escape" && !event.defaultPrevented && !field) close.current();
+    };
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      if (before?.isConnected) before.focus();
+    };
+  }, []);
+
+  // The dialog is named after the card, also once it is renamed.
+  const [renamed, setRenamed] = useState<string>();
+  const title = renamed ?? (loaded.kind === "ready" ? loaded.value.title : undefined);
+  return (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-[55] overflow-y-auto overscroll-contain bg-[rgba(15,15,30,0.55)] px-3 py-9"
+    >
+      <div
+        ref={box}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className="relative mx-auto flex h-[min(880px,calc(100vh-48px))] w-[min(1080px,100%)] flex-col overflow-hidden rounded-[14px] bg-bg text-ink shadow-card outline-none max-[900px]:h-auto"
+      >
+        <button
+          type="button"
+          aria-label={t("card.close")}
+          onClick={onClose}
+          className="absolute top-2.5 right-2.5 z-[2] grid size-8 place-items-center rounded-[8px] bg-black/35 text-white hover:bg-black/50"
+        >
+          <Icon name="x" />
+        </button>
+        {loaded.kind === "ready" ? (
+          <Details
+            key={loaded.value.id}
+            slug={slug}
+            board={board}
+            loaded={loaded.value}
+            listName={listName}
+            editable={editable}
+            onChanged={(card) => {
+              setRenamed(card.title);
+              onChanged(card);
+            }}
+          />
+        ) : (
+          <p role={loaded.kind === "failed" ? "alert" : "status"} className="px-6 pt-14 text-muted">
+            {loaded.kind === "failed"
+              ? loaded.status === 404
+                ? t("card.notFound")
+                : errorText(loaded.code)
+              : t("session.loading")}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Details({
+  slug,
+  board,
+  loaded,
+  listName,
+  editable,
+  onChanged,
+}: {
+  slug: string;
+  board: BoardRef;
+  loaded: CardDetail;
+  listName: (listId: number) => string | undefined;
+  editable: boolean;
+  onChanged: (card: CardDetail) => void;
+}) {
+  const [card, setCard] = useState(loaded);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function save(change: CardChange): Promise<boolean> {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const changed = await updateCard(slug, board, card.id, change);
+      setCard(changed);
+      onChanged(changed);
+      return true;
+    } catch (error) {
+      setProblem(errorText(error instanceof ApiError ? error.code : "UNKNOWN"));
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const done = card.done_at !== null;
+  return (
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] overflow-hidden max-[900px]:block max-[900px]:overflow-visible">
+      <div className="min-h-0 min-w-0 overflow-y-auto px-[22px] pt-14 pb-7 max-[900px]:overflow-visible max-[900px]:px-[18px]">
+        {problem && (
+          <p role="alert" className="mb-3 rounded-md bg-surface px-3 py-2 text-sm text-danger">
+            {problem}
+          </p>
+        )}
+        <div className="flex items-start gap-2.5">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={done}
+            aria-label={t("card.markComplete")}
+            disabled={!editable || saving}
+            onClick={() => void save({ done: !done })}
+            className={`mt-[5px] grid size-[22px] shrink-0 place-items-center rounded-full border-2 text-white disabled:cursor-default ${done ? "border-success bg-success" : "border-muted"}`}
+          >
+            {done && <Icon name="check" className="size-3.5" />}
+          </button>
+          <InlineEdit
+            as="h2"
+            value={card.title}
+            label={t("card.titleLabel")}
+            title={t("card.rename")}
+            editable={editable && !saving}
+            maxLength={512}
+            onSave={(title) => void save({ title })}
+            className="flex-1 text-[1.3rem] font-bold"
+            inputClassName="h-9 w-full text-[1.1rem] font-bold"
+          />
+        </div>
+        <p className="mt-1 mb-3.5 ml-1.5 text-[0.85rem] text-muted">
+          {t("card.inList")}{" "}
+          <b className="font-semibold text-accent underline">{listName(card.list_id)}</b>
+        </p>
+        <Description
+          html={card.description}
+          editable={editable}
+          saving={saving}
+          onSave={(description) => save({ description })}
+        />
+      </div>
+      <aside
+        aria-label={t("card.comments")}
+        className="min-h-0 min-w-0 overflow-y-auto border-l border-line bg-surface px-[22px] pt-14 pb-7 max-[900px]:overflow-visible max-[900px]:border-t max-[900px]:border-l-0 max-[900px]:pt-4"
+      >
+        <SectionHeading icon="msg">{t("card.comments")}</SectionHeading>
+      </aside>
+    </div>
+  );
+}

@@ -156,3 +156,55 @@ body {
 .board-bg-ocean {
   background: #1e6fb8;
 }
+
+/* A card description, shown and edited (prototype .desc and .rte-ed). */
+.rich p {
+  margin: 0.3em 0;
+}
+.rich ul,
+.rich ol {
+  margin: 0.3em 0;
+  padding-left: 1.4em;
+}
+.rich ul {
+  list-style: disc;
+}
+.rich ol {
+  list-style: decimal;
+}
+.rich h2 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.rich h3 {
+  margin: 0.6em 0 0.2em;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.rich blockquote {
+  margin: 0.4em 0;
+  padding: 2px 12px;
+  border-left: 3px solid var(--tz-accent);
+  color: var(--tz-muted);
+}
+.rich code {
+  border-radius: 4px;
+  background: var(--tz-sunken);
+  padding: 0 4px;
+  font-family: var(--tz-font-mono);
+}
+.rich pre {
+  margin: 0.4em 0;
+  border-radius: 6px;
+  background: var(--tz-sunken);
+  padding: 6px 10px;
+  white-space: pre-wrap;
+}
+.rich pre code {
+  padding: 0;
+}
+.rich a {
+  color: var(--tz-accent);
+  text-decoration: underline;
+}

@@ -25,6 +25,7 @@ export function ListColumn({
   onRename,
   onAddCard,
   onArchive,
+  onOpenCard,
 }: {
   list: List;
   editable: boolean;
@@ -38,6 +39,7 @@ export function ListColumn({
   onRename: (name: string) => void;
   onAddCard: (title: string) => Promise<boolean>;
   onArchive: () => void;
+  onOpenCard: (cardId: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -147,6 +149,7 @@ export function ListColumn({
               lifted={lifted?.kind === "card" && lifted.id === card.id}
               onDragStart={(e) => onDragStart({ kind: "card", id: card.id }, e)}
               onDragEnd={onDragEnd}
+              onOpen={() => onOpenCard(card.id)}
             />
           </Fragment>
         ))}
