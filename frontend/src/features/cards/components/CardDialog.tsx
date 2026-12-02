@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ApiError } from "@/shared/api";
 import { errorText, t } from "@/shared/i18n";
 import { typingIn } from "@/shared/lib/typing";
@@ -6,8 +6,17 @@ import { inPalette, type PaletteKey } from "@/shared/lib/palette";
 import { useAsync } from "@/shared/lib/useAsync";
 import { Icon } from "@/shared/ui/Icon";
 import { InlineEdit } from "@/shared/ui/InlineEdit";
-import { getCard, updateCard, type BoardRef, type CardChange, type CardDetail } from "../api";
+import {
+  getCard,
+  updateCard,
+  type BoardRef,
+  type CardChange,
+  type CardDetail,
+  type Label,
+} from "../api";
+import { labelActions } from "../labelActions";
 import { DoneBox, DueButton, Fact } from "./CardFacts";
+import { LabelChips } from "./Labels";
 import { useCardPanels } from "./useCardPanels";
 import { Description, SectionHeading } from "./Description";
 
@@ -23,6 +32,8 @@ export function CardDialog({
   board,
   cardId,
   listName,
+  labels,
+  onLabels,
   editable,
   onClose,
   onChanged,
@@ -31,6 +42,8 @@ export function CardDialog({
   board: BoardRef;
   cardId: number;
   listName: (listId: number) => string | undefined;
+  labels: Label[];
+  onLabels: Dispatch<SetStateAction<Label[]>>;
   editable: boolean;
   onClose: () => void;
   onChanged: (card: CardDetail) => void;
@@ -97,6 +110,8 @@ export function CardDialog({
             board={board}
             loaded={loaded.value}
             listName={listName}
+            labels={labels}
+            onLabels={onLabels}
             editable={editable}
             onChanged={(card) => {
               setRenamed(card.title);
@@ -122,6 +137,8 @@ function Details({
   board,
   loaded,
   listName,
+  labels,
+  onLabels,
   editable,
   onChanged,
 }: {
@@ -129,6 +146,8 @@ function Details({
   board: BoardRef;
   loaded: CardDetail;
   listName: (listId: number) => string | undefined;
+  labels: Label[];
+  onLabels: Dispatch<SetStateAction<Label[]>>;
   editable: boolean;
   onChanged: (card: CardDetail) => void;
 }) {
@@ -136,13 +155,12 @@ function Details({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function save(change: CardChange): Promise<boolean> {
+  // One change at a time: every control that saves is disabled meanwhile.
+  async function attempt(action: () => Promise<void>): Promise<boolean> {
     setSaving(true);
     setProblem(null);
     try {
-      const changed = await updateCard(slug, board, card.id, change);
-      setCard(changed);
-      onChanged(changed);
+      await action();
       return true;
     } catch (error) {
       setProblem(refusal(error));
@@ -151,11 +169,19 @@ function Details({
       setSaving(false);
     }
   }
+  const show = (changed: CardDetail) => {
+    setCard(changed);
+    onChanged(changed);
+  };
+  const save = (change: CardChange) =>
+    attempt(async () => show(await updateCard(slug, board, card.id, change)));
+  const labelling = labelActions({ slug, board, card, labels, setLabels: onLabels, attempt, show });
 
-  const panels = useCardPanels(card, saving, save);
+  const panels = useCardPanels(card, saving, save, labelling);
   const done = card.done_at !== null;
   const cover = inPalette(card.cover_color) ? card.cover_color : null;
   const list = listName(card.list_id);
+  const hasLabels = labels.some((l) => card.label_ids.includes(l.id));
   // The server refuses changes to an archived card or one in an archived list.
   const changes = editable && card.archived_at === null && list !== undefined;
   const doneBox = (className: string) => (
@@ -203,20 +229,30 @@ function Details({
               {t("card.inList")} <b className="font-semibold text-accent underline">{list}</b>
             </p>
           )}
-          {card.due_at !== null && (
+          {(card.due_at !== null || hasLabels || changes) && (
             <div className="mb-[18px] ml-1.5 flex flex-wrap gap-[18px]">
-              <Fact label={t("card.dates")}>
-                {doneBox("size-[18px]")}
-                <div className="relative">
-                  <DueButton
-                    due={card.due_at}
-                    done={done}
-                    disabled={!changes}
-                    onClick={() => panels.open("dates")}
-                  />
-                  {panels.popup({ at: "dates", side: "left" })}
-                </div>
-              </Fact>
+              {(hasLabels || changes) && (
+                <LabelsFact
+                  labels={labels}
+                  worn={card.label_ids}
+                  changes={changes}
+                  panels={panels}
+                />
+              )}
+              {card.due_at !== null && (
+                <Fact label={t("card.dates")}>
+                  {doneBox("size-[18px]")}
+                  <div className="relative">
+                    <DueButton
+                      due={card.due_at}
+                      done={done}
+                      disabled={!changes}
+                      onClick={() => panels.open("dates")}
+                    />
+                    {panels.popup({ at: "dates", side: "left" })}
+                  </div>
+                </Fact>
+              )}
             </div>
           )}
           <Description
@@ -256,6 +292,40 @@ function CardMenuButton({ panels }: { panels: Panels }) {
       </button>
       {panels.popup({ at: "menu", side: "right" })}
     </div>
+  );
+}
+
+/** The labels the card wears, with the button that opens the Labels popup for editors. */
+function LabelsFact({
+  labels,
+  worn,
+  changes,
+  panels,
+}: {
+  labels: Label[];
+  worn: number[];
+  changes: boolean;
+  panels: Panels;
+}) {
+  return (
+    <Fact label={t("card.labels")}>
+      <LabelChips labels={labels} worn={worn} size="card" />
+      {changes && (
+        <div className="relative">
+          <button
+            type="button"
+            aria-label={t("card.editLabels")}
+            aria-haspopup="dialog"
+            aria-expanded={panels.isOpen("labels")}
+            onClick={() => panels.open("labels")}
+            className="grid size-7 place-items-center rounded-full bg-sunken text-muted hover:bg-accent-soft hover:text-accent"
+          >
+            <Icon name="plus" className="size-4" />
+          </button>
+          {panels.popup({ at: "labels", side: "left" })}
+        </div>
+      )}
+    </Fact>
   );
 }
 

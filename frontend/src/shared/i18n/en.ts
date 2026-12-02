@@ -259,6 +259,17 @@ export const en = {
   "card.colors": "Colors",
   "card.removeCover": "Remove cover",
   "card.closePanel": "Close",
+  "card.labels": "Labels",
+  "card.editLabels": "Edit labels",
+  "card.searchLabels": "Search labels",
+  "card.newLabel": "Create a new label",
+  "card.createLabel": "Create label",
+  "card.editLabel": "Edit label",
+  "card.editLabelNamed": "Edit label {name}",
+  "card.labelName": "Name",
+  "card.labelColor": "Color",
+  "card.deleteLabel": "Delete",
+  "card.colorLabel": "{color} label",
   "color.indigo": "Indigo",
   "color.teal": "Teal",
   "color.pink": "Pink",
@@ -448,6 +459,7 @@ export const en = {
   "error.CARD_ARCHIVED": "This card is archived. Restore it first.",
   "error.TOO_MANY_LISTS": "This board has 200 open lists. Archive some first.",
   "error.TOO_MANY_CARDS": "This board has 5000 open cards. Archive some first.",
+  "error.TOO_MANY_LABELS": "This board has 100 labels. Delete some first.",
 } as const;
 
 export type MessageKey = keyof typeof en;

@@ -91,6 +91,13 @@ const PATHS = {
       <path d="M4 18l5-5 4 4 3-3 4 4" />
     </>
   ),
+  tag: (
+    <>
+      <path d="M3 12V4h8l10 10-8 8z" />
+      <path d="M7.5 8h.01" />
+    </>
+  ),
+  pencil: <path d="M4 20l1-4L16 5l3 3L8 19z" />,
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -1,4 +1,4 @@
-/** The colours a card cover takes (and later a label), in the prototype's
+/** The colours a card cover and a label take, in the prototype's
  * order; each has a `.swatch-<key>` class in index.css and a name in i18n. */
 export const PALETTE = [
   "indigo",

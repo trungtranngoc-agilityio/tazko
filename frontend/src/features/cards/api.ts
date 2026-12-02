@@ -1,6 +1,7 @@
 import { api } from "@/shared/api";
 
-/** What a card tile shows. `rank` sorts the cards of a list as plain text. */
+/** What a card tile shows. `rank` sorts the cards of a list as plain text;
+ * `label_ids` are labels of its board, smallest id first. */
 export interface Card {
   id: number;
   list_id: number;
@@ -12,6 +13,16 @@ export interface Card {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  label_ids: number[];
+}
+
+/** A label of the board; the name may be empty, a colour only. */
+export interface Label {
+  id: number;
+  board_id: number;
+  name: string;
+  color: string;
+  created_at: string;
 }
 
 /** A card as its dialog shows it: the tile's fields and the description,
@@ -129,4 +140,44 @@ export function updateCard(
   change: CardChange,
 ): Promise<CardDetail> {
   return api<CardDetail>(`${at(slug, board)}/cards/${cardId}`, json("PATCH", change));
+}
+
+/** Every label of the board, oldest first. */
+export function boardLabels(slug: string, board: BoardRef): Promise<Label[]> {
+  return api<Label[]>(`${at(slug, board)}/labels`);
+}
+
+export function createLabel(
+  slug: string,
+  board: BoardRef,
+  label: { name: string; color: string },
+): Promise<Label> {
+  return api<Label>(`${at(slug, board)}/labels`, json("POST", label));
+}
+
+export function updateLabel(
+  slug: string,
+  board: BoardRef,
+  labelId: number,
+  label: { name: string; color: string },
+): Promise<Label> {
+  return api<Label>(`${at(slug, board)}/labels/${labelId}`, json("PATCH", label));
+}
+
+/** Delete a label of the board; the server takes it off every card. */
+export function deleteLabel(slug: string, board: BoardRef, labelId: number): Promise<void> {
+  return api<void>(`${at(slug, board)}/labels/${labelId}`, { method: "DELETE" });
+}
+
+/** Put a label on a card, or take it off. */
+export function wearLabel(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  labelId: number,
+  on: boolean,
+): Promise<void> {
+  return api<void>(`${at(slug, board)}/cards/${cardId}/labels/${labelId}`, {
+    method: on ? "PUT" : "DELETE",
+  });
 }
