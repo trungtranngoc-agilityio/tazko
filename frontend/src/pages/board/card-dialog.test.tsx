@@ -425,13 +425,19 @@ describe("card dialog", () => {
       [`GET ${B}/cards/103`]: {
         status: 200,
         body: {
-          ...tile(103, "Old idea", { archived_at: "2026-11-20T10:00:00.000Z" }),
+          ...tile(103, "Old idea", {
+            archived_at: "2026-11-20T10:00:00.000Z",
+            cover_color: "teal",
+          }),
           description: "<p>Kept</p>",
         },
       },
       [`GET ${B}/cards/104`]: {
         status: 200,
-        body: { ...tile(104, "Parked", { list_id: 99 }), description: "<p>Kept</p>" },
+        body: {
+          ...tile(104, "Parked", { list_id: 99, cover_color: "teal" }),
+          description: "<p>Kept</p>",
+        },
       },
     });
     for (const [id, name] of [
@@ -443,6 +449,8 @@ describe("card dialog", () => {
       expect(within(dialog).getByRole("checkbox", { name: "Mark complete" })).toBeDisabled();
       expect(within(dialog).queryByRole("button", { name })).toBeNull();
       expect(within(dialog).queryByRole("button", { name: "Edit the description" })).toBeNull();
+      expect(within(dialog).queryByRole("button", { name: "Card menu" })).toBeNull();
+      expect(within(dialog).queryByRole("button", { name: "Cover" })).toBeNull();
       if (id === 104) expect(within(dialog).queryByText("in list")).toBeNull();
       cleanup();
     }
@@ -627,6 +635,34 @@ describe("card menu, dates and cover", () => {
     expect(screen.getByRole("dialog", { name: "Dates" })).toBeVisible();
   });
 
+  it("a due date outside the years the server keeps says which years it keeps", async () => {
+    signedIn({
+      [`PATCH ${C}`]: {
+        status: 422,
+        body: {
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "due_at: between 1970 and 9998",
+            details: [{ field: "due_at", message: "between 1970 and 9998" }],
+          },
+        },
+      },
+    });
+    show();
+
+    const { dialog, panel } = await datesFromMenu();
+    const date = within(panel).getByLabelText("Due date");
+    expect(date).toHaveAttribute("min", "1970-01-01");
+    expect(date).toHaveAttribute("max", "9998-12-31");
+    fireEvent.change(date, { target: { value: "1970-01-01" } });
+    fireEvent.change(within(panel).getByLabelText("Due time"), { target: { value: "00:00" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Pick a due date between 1970 and 9998.",
+    );
+  });
+
   it("a member picks a cover colour and removes it, and the tile follows", async () => {
     const calls = signedIn({ [`PATCH ${C}`]: changed });
     show();
@@ -666,15 +702,44 @@ describe("card menu, dates and cover", () => {
     );
   });
 
+  it("taking the cover off from its own button keeps the cover popup open", async () => {
+    signedIn({
+      [`GET ${C}`]: { status: 200, body: detail({ cover_color: "amber" }) },
+      [`PATCH ${C}`]: changed,
+    });
+    show();
+
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cover" }));
+    const panel = await screen.findByRole("dialog", { name: "Cover" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove cover" }));
+
+    await waitFor(() => expect(coverOf(dialog)).toBeUndefined());
+    const still = screen.getByRole("dialog", { name: "Cover" });
+    expect(within(still).getByRole("button", { name: "Amber" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
   it("escape closes the open popup and leaves the card open", async () => {
     signedIn();
     show();
 
-    const { panel } = await datesFromMenu();
-    fireEvent.keyDown(within(panel).getByLabelText("Due date"), { key: "Escape" });
-
-    expect(screen.queryByRole("dialog", { name: "Dates" })).toBeNull();
+    // Focus outside any field: on the colour the popup focuses, then on a menu item.
+    await coverFromMenu();
+    expect(document.activeElement).toHaveAccessibleName("Indigo");
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Cover" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Write the brief" })).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Card menu" }));
+    const menuPanel = await screen.findByRole("dialog", { name: "Card menu" });
+    within(menuPanel).getByRole("button", { name: "Cover" }).focus();
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Card menu" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Write the brief" })).toBeVisible();
+
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Write the brief" })).toBeNull();
   });

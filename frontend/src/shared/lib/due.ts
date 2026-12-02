@@ -5,13 +5,21 @@ const two = (n: number) => String(n).padStart(2, "0");
 /** How a due date stands: past and open, within a day, done, or further off. */
 export type DueState = "overdue" | "soon" | "complete" | "later";
 
+/** The years the server keeps a due date in; the date input is held to them too. */
+export const DUE_MIN = "1970-01-01";
+export const DUE_MAX = "9998-12-31";
+
 /**
  * The moment a date and time typed in the Dates popup name, in the browser's
- * time zone, as UTC; noon when no time is typed, null when no date is.
+ * time zone, as UTC; noon when no time is typed. Null when no date is typed,
+ * or one that is not a real day or outside the years the server keeps.
  */
 export function dueFromInputs(date: string, time: string): string | null {
-  if (!date) return null;
-  return new Date(`${date}T${time || NOON}:00`).toISOString();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < DUE_MIN || date > DUE_MAX) return null;
+  const at = new Date(`${date}T${time || NOON}:00`);
+  // A day that does not exist (Feb 30) rolls into the next month, or is no date at all.
+  if (Number.isNaN(at.getTime()) || dueInputs(at.toISOString()).date !== date) return null;
+  return at.toISOString();
 }
 
 /** The values the date and time inputs start with for a saved due date. */

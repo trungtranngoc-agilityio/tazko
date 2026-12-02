@@ -251,6 +251,7 @@ export const en = {
   "card.dueDate": "Due date",
   "card.dueTime": "Due time",
   "card.removeDates": "Remove",
+  "card.dueOutOfRange": "Pick a due date between 1970 and 9998.",
   "card.overdue": "Overdue",
   "card.dueSoon": "Due soon",
   "card.complete": "Complete",

@@ -1,64 +1,9 @@
 import { useId, useState, type SubmitEvent } from "react";
 import { t } from "@/shared/i18n";
-import { dueFromInputs, dueInputs } from "@/shared/lib/due";
-import { inPalette, PALETTE, type PaletteKey } from "@/shared/lib/palette";
+import { DUE_MAX, DUE_MIN, dueFromInputs, dueInputs } from "@/shared/lib/due";
+import { PALETTE, type PaletteKey } from "@/shared/lib/palette";
 import { Icon, type IconName } from "@/shared/ui/Icon";
-import { Popover } from "@/shared/ui/Popover";
-import type { CardChange, CardDetail } from "../api";
-
-/** Which popup of the card dialog is open. */
-export type Panel = "menu" | "dates" | "cover";
-
-const TITLES = { menu: "card.menu", dates: "card.dates", cover: "card.cover" } as const;
-
-/**
- * One popup of the card dialog under the button that opened it. Dates closes
- * once its change is saved; a refused change leaves it open, and the dialog
- * says why.
- */
-export function CardPopup({
-  kind,
-  side,
-  card,
-  saving,
-  save,
-  onPick,
-  onClose,
-}: {
-  kind: Panel;
-  side: "left" | "right";
-  card: CardDetail;
-  saving: boolean;
-  save: (change: CardChange) => Promise<boolean>;
-  onPick: (kind: Panel) => void;
-  onClose: () => void;
-}) {
-  return (
-    <Popover
-      key={kind}
-      title={t(TITLES[kind])}
-      closeLabel={t("card.closePanel")}
-      onClose={onClose}
-      className={`${side === "left" ? "left-0" : "right-0"} ${kind === "menu" ? "w-[270px]" : ""}`}
-    >
-      {kind === "menu" ? (
-        <CardMenu onPick={onPick} />
-      ) : kind === "dates" ? (
-        <DatesPanel
-          due={card.due_at}
-          saving={saving}
-          onSave={(due) => void save({ due_at: due }).then((saved) => saved && onClose())}
-        />
-      ) : (
-        <CoverPanel
-          cover={inPalette(card.cover_color) ? card.cover_color : null}
-          saving={saving}
-          onPick={(color) => void save({ cover_color: color })}
-        />
-      )}
-    </Popover>
-  );
-}
+import type { Panel } from "./useCardPanels";
 
 const button =
   "h-[30px] rounded-[8px] border px-2.5 text-[0.82rem] font-semibold disabled:opacity-50";
@@ -106,9 +51,10 @@ export function DatesPanel({
   const [date, setDate] = useState(start.date);
   const [time, setTime] = useState(start.time);
   const dateId = useId();
+  const picked = dueFromInputs(date, time);
   const submit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (date && !saving) onSave(dueFromInputs(date, time));
+    if (picked && !saving) onSave(picked);
   };
   const field = "h-9 rounded-md border border-line bg-surface px-2.5";
   return (
@@ -122,6 +68,8 @@ export function DatesPanel({
             id={dateId}
             data-first
             type="date"
+            min={DUE_MIN}
+            max={DUE_MAX}
             value={date}
             onChange={(e) => setDate(e.target.value)}
             className={`${field} min-w-0 flex-1`}
@@ -136,7 +84,7 @@ export function DatesPanel({
         </div>
       </div>
       <div className="flex gap-2">
-        <button type="submit" disabled={!date || saving} className={primary}>
+        <button type="submit" disabled={!picked || saving} className={primary}>
           {t("card.save")}
         </button>
         <button

@@ -18,6 +18,14 @@ describe("due dates", () => {
     expect(dueFromInputs("", "15:30")).toBeNull();
   });
 
+  it("a year the server does not keep, or no real date, means no due date", () => {
+    expect(dueFromInputs("20000-01-01", "12:00")).toBeNull();
+    expect(dueFromInputs("1969-12-31", "12:00")).toBeNull();
+    expect(dueFromInputs("9999-01-01", "12:00")).toBeNull();
+    expect(dueFromInputs("2026-02-30", "12:00")).toBeNull();
+    expect(dueFromInputs("9998-12-31", "12:00")).toBe(at("9998-12-31T12:00:00"));
+  });
+
   it("a saved due date fills the popup in local time, and noon when there is none", () => {
     expect(dueInputs(at("2026-12-05T08:05:00"))).toEqual({ date: "2026-12-05", time: "08:05" });
     expect(dueInputs(null)).toEqual({ date: "", time: "12:00" });
