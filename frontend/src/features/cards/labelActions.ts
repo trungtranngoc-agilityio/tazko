@@ -8,6 +8,7 @@ import {
   type CardDetail,
   type Label,
 } from "./api";
+import { toggled } from "./ids";
 
 /** What the Labels popup changes: a label on the card, and the board's labels. */
 export interface LabelActions {
@@ -45,8 +46,7 @@ export function labelActions({
       const on = !card.label_ids.includes(labelId);
       void attempt(async () => {
         await wearLabel(slug, board, card.id, labelId, on);
-        const ids = card.label_ids.filter((id) => id !== labelId);
-        show({ ...card, label_ids: on ? [...ids, labelId].sort((a, b) => a - b) : ids });
+        show({ ...card, label_ids: toggled(card.label_ids, labelId, on) });
       });
     },
     save: (labelId, name, color) =>

@@ -17,15 +17,17 @@ function letters(name: string): string {
 }
 
 const SIZES = {
+  sm: "size-6 rounded-full text-[0.62rem]",
   md: "size-7 rounded-full text-[0.7rem]",
+  card: "size-[30px] rounded-full text-[0.75rem]",
   lg: "size-8 rounded-md text-xs",
   xl: "size-11 rounded-lg text-base",
 } as const;
 
-/** The initials badge the prototype uses for people (round), companies and
- * projects (square: lg and xl). `tone` sets the colour (a project's chosen
- * one); otherwise the name picks it. Tone classes `tone-c0`..`tone-c4` are in
- * index.css. */
+/** The initials badge the prototype uses for people (round: sm on card tiles,
+ * card in the card dialog), companies and projects (square: lg and xl).
+ * `tone` sets the colour (a project's chosen one); otherwise the name picks
+ * it. Tone classes `tone-c0`..`tone-c4` are in index.css. */
 export function Initials({
   name,
   size = "md",

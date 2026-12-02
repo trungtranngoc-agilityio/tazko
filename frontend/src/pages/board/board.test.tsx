@@ -86,6 +86,7 @@ function signedIn(routes: Routes = {}): Call[] {
     [`GET ${B}`]: { status: 200, body: board() },
     [`GET ${B}/lists`]: { status: 200, body: LISTS },
     [`GET ${B}/labels`]: { status: 200, body: [] },
+    [`GET ${B}/people`]: { status: 200, body: [] },
     ...routes,
   });
 }

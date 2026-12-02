@@ -9,7 +9,7 @@ from fastapi import APIRouter, Path, Response
 
 from tazko.core.deps import CompanyDep, CurrentUser
 from tazko.modules.boards import service
-from tazko.modules.boards.schemas import AccessIn, BoardIn, BoardOut, BoardPatch
+from tazko.modules.boards.schemas import AccessIn, BoardIn, BoardOut, BoardPatch, BoardPersonOut
 
 router = APIRouter(prefix="/api/orgs/{slug}/projects")
 starred_router = APIRouter(prefix="/api/orgs/{slug}")
@@ -52,6 +52,15 @@ def board(
 ) -> BoardOut:
     seen = service.get_board(company, actor_id=user.id, project_id=project_id, board_id=board_id)
     return BoardOut.of(seen)
+
+
+@router.get("/{project_id}/boards/{board_id}/people")
+def people(
+    project_id: ProjectId, board_id: BoardId, company: CompanyDep, user: CurrentUser
+) -> list[BoardPersonOut]:
+    """Who may open the board, by name; at most 500, the project's cap."""
+    rows = service.people(company, actor_id=user.id, project_id=project_id, board_id=board_id)
+    return [BoardPersonOut.of(member) for member in rows]
 
 
 @router.patch("/{project_id}/boards/{board_id}")

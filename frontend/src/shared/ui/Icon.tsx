@@ -98,6 +98,12 @@ const PATHS = {
     </>
   ),
   pencil: <path d="M4 20l1-4L16 5l3 3L8 19z" />,
+  user: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

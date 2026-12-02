@@ -156,6 +156,70 @@ def test_only_people_who_open_the_board_are_assigned(
     assert people_on(client, secret, card) == sorted([max_.id, pia.id])
 
 
+def test_the_board_lists_the_people_who_open_it(
+    client: TestClient,
+    google: FakeGoogle,
+    control: Database,
+    tenants: Tenants,
+    acme: Org,
+    boss: User,
+    pia: User,
+    max_: User,
+    launch: int,
+) -> None:
+    """Whom the Members popup offers: the project's owners and, on a restricted
+    board, only the people on its list, observers with their role; by name."""
+    eve = person(control, tenants, acme, "eve", "member")
+    olga = person(control, tenants, acme, "olga", "member")
+    join(client, google, launch, max_, "member", by=pia)
+    join(client, google, launch, eve, "member", by=pia)
+    join(client, google, launch, olga, "observer", by=pia)
+    open_board = make_board(client, launch, "Open")
+    secret = make_board(client, launch, "Secret")
+    write(client, "PUT", f"{secret}/access", {"restricted": True, "people": [max_.id, olga.id]})
+    as_(client, google, olga)
+
+    on_open = client.get(f"{open_board}/people")
+    on_secret = client.get(f"{secret}/people")
+
+    assert on_open.status_code == 200, on_open.text
+    assert [(p["name"], p["role"]) for p in on_open.json()] == [
+        ("Eve", "member"),
+        ("Max", "member"),
+        ("Olga", "observer"),
+        ("Pia", "owner"),
+    ]
+    assert on_secret.json() == [
+        {"user_id": max_.id, "name": "Max", "avatar_url": None, "role": "member"},
+        {"user_id": olga.id, "name": "Olga", "avatar_url": None, "role": "observer"},
+        {"user_id": pia.id, "name": "Pia", "avatar_url": None, "role": "owner"},
+    ]
+
+
+def test_a_hidden_board_hides_its_people(
+    client: TestClient,
+    google: FakeGoogle,
+    control: Database,
+    tenants: Tenants,
+    acme: Org,
+    pia: User,
+    launch: int,
+) -> None:
+    """Someone off a restricted board's list learns nothing about it, though
+    they read the people of the project's open boards."""
+    eve = person(control, tenants, acme, "eve", "member")
+    join(client, google, launch, eve, "member", by=pia)
+    open_board = make_board(client, launch, "Open")
+    secret = make_board(client, launch, "Secret")
+    write(client, "PUT", f"{secret}/access", {"restricted": True, "people": []})
+    as_(client, google, eve)
+
+    assert client.get(f"{open_board}/people").status_code == 200
+    hidden = client.get(f"{secret}/people")
+    assert hidden.status_code == 404
+    assert hidden.json()["error"]["code"] == "NOT_FOUND"
+
+
 # --- who may, and when --------------------------------------------------------------------
 
 

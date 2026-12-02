@@ -9,10 +9,12 @@ import {
   createCard,
   createList,
   renameList,
+  updateCard,
   type BoardRef,
   type CardDetail,
   type Label,
   type List,
+  type Person,
 } from "../api";
 import { useBoardDrag } from "../useBoardDrag";
 import { CardDialog } from "./CardDialog";
@@ -32,12 +34,14 @@ export function BoardLists({
   board,
   lists: loaded,
   labels: loadedLabels,
+  people,
   editable,
 }: {
   slug: string;
   board: BoardRef;
   lists: List[];
   labels: Label[];
+  people: Person[];
   editable: boolean;
 }) {
   const [lists, setLists] = useState(loaded);
@@ -61,8 +65,8 @@ export function BoardLists({
     );
   // Only the tile's own fields: the board keeps no descriptions.
   const cardChanged = (card: CardDetail) => {
-    const { id, title, done_at, due_at, cover_color, label_ids, updated_at } = card;
-    const tile = { title, done_at, due_at, cover_color, label_ids, updated_at };
+    const { id, title, done_at, due_at, cover_color, label_ids, member_ids, updated_at } = card;
+    const tile = { title, done_at, due_at, cover_color, label_ids, member_ids, updated_at };
     setLists((all) =>
       all.map((l) => ({ ...l, cards: l.cards.map((c) => (c.id === id ? { ...c, ...tile } : c)) })),
     );
@@ -92,6 +96,15 @@ export function BoardLists({
       const made = await createCard(slug, board, listId, title);
       change(listId, (l) => ({ ...l, cards: [...l.cards, made] }));
     });
+  // One save per tile at a time, so a quick second press sends nothing.
+  const ticking = useRef(new Set<number>());
+  const markDone = (cardId: number, done: boolean) => {
+    if (ticking.current.has(cardId)) return;
+    ticking.current.add(cardId);
+    void attempt(async () => cardChanged(await updateCard(slug, board, cardId, { done }))).finally(
+      () => ticking.current.delete(cardId),
+    );
+  };
   const rename = (listId: number, name: string) =>
     void attempt(async () => {
       const renamed = await renameList(slug, board, listId, name);
@@ -139,6 +152,7 @@ export function BoardLists({
             <ListColumn
               list={list}
               labels={labels}
+              people={people}
               editable={editable}
               draggable={canDrag}
               lifted={lifted}
@@ -151,6 +165,7 @@ export function BoardLists({
               onAddCard={(title) => addCard(list.id, title)}
               onArchive={() => archive(list.id)}
               onOpenCard={showCard}
+              onDone={markDone}
             />
           </ListSlot>
         ))}
@@ -188,6 +203,7 @@ export function BoardLists({
           listName={(listId) => lists.find((l) => l.id === listId)?.name}
           labels={labels}
           onLabels={setLabels}
+          people={people}
           editable={editable}
           onClose={() => showCard(null)}
           onChanged={cardChanged}

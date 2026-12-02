@@ -39,6 +39,7 @@ const BOARD = {
   created_at: "2026-11-02T10:00:00.000Z",
   archived_at: null,
 };
+export const boardBody = (over: Record<string, unknown> = {}) => ({ ...BOARD, ...over });
 export const tile = (id: number, title: string, over: Record<string, unknown> = {}) => ({
   id,
   list_id: 11,
@@ -87,6 +88,7 @@ export function signedIn(routes: Routes = {}, role = "member"): Call[] {
     [`GET ${B}`]: { status: 200, body: BOARD },
     [`GET ${B}/lists`]: { status: 200, body: LISTS },
     [`GET ${B}/labels`]: { status: 200, body: [] },
+    [`GET ${B}/people`]: { status: 200, body: [] },
     [`GET ${C}`]: { status: 200, body: detail() },
     ...routes,
   });

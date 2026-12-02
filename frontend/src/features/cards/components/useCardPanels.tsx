@@ -4,14 +4,17 @@ import { inPalette } from "@/shared/lib/palette";
 import { Popover } from "@/shared/ui/Popover";
 import type { CardChange, CardDetail } from "../api";
 import type { LabelActions } from "../labelActions";
+import type { MemberActions } from "../memberActions";
 import { CardMenu, CoverPanel, DatesPanel } from "./CardPanels";
 import { LabelEditor, LabelsPanel } from "./Labels";
+import { MembersPanel } from "./Members";
 
 /** Which popup of the card dialog is open; `label` makes or edits one label. */
-export type Panel = "menu" | "labels" | "label" | "dates" | "cover";
+export type Panel = "menu" | "members" | "labels" | "label" | "dates" | "cover";
 
 const TITLES = {
   menu: "card.menu",
+  members: "card.members",
   labels: "card.labels",
   dates: "card.dates",
   cover: "card.cover",
@@ -33,6 +36,7 @@ export function useCardPanels(
   saving: boolean,
   save: (change: CardChange) => Promise<boolean>,
   labels: LabelActions,
+  members: MemberActions,
 ) {
   const [panel, setPanel] = useState<Open | null>(null);
   const cover = inPalette(card.cover_color) ? card.cover_color : null;
@@ -57,6 +61,15 @@ export function useCardPanels(
 
   const body = (where: Panel) => {
     switch (kind) {
+      case "members":
+        return (
+          <MembersPanel
+            people={members.all}
+            on={card.member_ids}
+            saving={saving}
+            onToggle={members.toggle}
+          />
+        );
       case "labels":
         return (
           <LabelsPanel
