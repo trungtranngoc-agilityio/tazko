@@ -72,6 +72,11 @@ def role_of(conn: sqlite3.Connection, project_id: int, person_id: int) -> Projec
     return cast(ProjectRole | None, repo.role_of(conn, project_id, person_id))
 
 
+def members_in(conn: sqlite3.Connection, project_id: int) -> list[Member]:
+    """Inside the caller's transaction: the project's members by name, at most 500."""
+    return repo.members(conn, project_id)
+
+
 def _company_member(control: Database, company: Company, user_id: int, field: str) -> MemberRow:
     """Read only: the person must be in the company. Their copy in the company
     file is made inside the write, after the permission check (orgs.copy_person)."""

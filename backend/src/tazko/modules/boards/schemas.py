@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from tazko.core.fields import Background, Id, Name
 from tazko.modules.boards import service
+from tazko.modules.projects.service import Member, ProjectRole
 
 
 class BoardIn(BaseModel):
@@ -77,4 +80,22 @@ class BoardOut(BaseModel):
             cards=seen.cards,
             created_at=b.created_at,
             archived_at=b.archived_at,
+        )
+
+
+class BoardPersonOut(BaseModel):
+    """Someone who may open the board; observers are never put on a card."""
+
+    user_id: int
+    name: str
+    avatar_url: str | None
+    role: ProjectRole
+
+    @classmethod
+    def of(cls, member: Member) -> BoardPersonOut:
+        return cls(
+            user_id=member.user_id,
+            name=member.name,
+            avatar_url=member.avatar_url,
+            role=cast(ProjectRole, member.role),  # project_members.role CHECK
         )

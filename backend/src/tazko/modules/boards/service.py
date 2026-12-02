@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from typing import cast
 
 from tazko.core.clock import now_iso
 from tazko.core.errors import Conflict, Invalid, NotFound
@@ -15,7 +16,7 @@ from tazko.modules.boards.repository import Board
 from tazko.modules.orgs.service import Company
 from tazko.modules.projects import service as projects
 from tazko.modules.projects.access import Action, ProjectRole, sees_board
-from tazko.modules.projects.service import Seen
+from tazko.modules.projects.service import Member, Seen
 
 __all__ = ["Board", "SeenBoard", "require_board", "require_open_board", "role_on_board"]
 
@@ -81,6 +82,26 @@ def role_on_board(
     ):
         return None
     return role
+
+
+def people(company: Company, *, actor_id: int, project_id: int, board_id: int) -> list[Member]:
+    """Everyone who may open the board, by name: the people a card on it may
+    be given, and observers, who may not, with their role."""
+
+    def run(conn: sqlite3.Connection) -> list[Member]:
+        _, board = require_board(conn, company, actor_id, project_id, board_id, "open_boards")
+        listed = set(repo.access_list(conn, board.id)) if board.restricted else set()
+        return [
+            m
+            for m in projects.members_in(conn, project_id)
+            if sees_board(
+                cast(ProjectRole, m.role),  # project_members.role CHECK
+                restricted=board.restricted,
+                listed=m.user_id in listed,
+            )
+        ]
+
+    return company.tenant.db.read(run)
 
 
 def _reload_board(conn: sqlite3.Connection, project_id: int, board_id: int) -> Board:
