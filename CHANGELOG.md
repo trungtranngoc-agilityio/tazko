@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- In a card, owners and members open the Card menu to set a due date and time (shown as overdue, due soon or complete) and a cover colour, which the tile shows too; observers only see them.
 - A card tile opens the card in a dialog over the board, with the card in the address so a reload opens it again: owners and members rename it, mark it done and write its description with a formatting toolbar (bold, italic, strikethrough, heading, quote, lists, code, links); observers only read it.
 - Comments on a card: `GET .../cards/{id}/comments` reads them newest first (`limit`, `before`, `{items, next}`), `POST` writes one (plain text, at most 10000 characters); `PATCH` and `DELETE .../comments/{id}` edit or delete your own (403 `NOT_YOUR_COMMENT` for anyone else's). Every card in the API now carries `comments`, the count. Observers only read.
 - Checklist items: `POST .../checklists/{id}/items` adds one (at most 200 per checklist); `PATCH`, `PUT .../position` and `DELETE` on `.../checklist-items/{id}` edit or tick, reorder (also into another checklist of the card) and delete one. Every card in the API now carries `checklist_items` and `checklist_done`. Observers only read.

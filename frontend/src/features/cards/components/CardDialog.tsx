@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api";
 import { errorText, t } from "@/shared/i18n";
 import { typingIn } from "@/shared/lib/typing";
+import { inPalette, type PaletteKey } from "@/shared/lib/palette";
 import { useAsync } from "@/shared/lib/useAsync";
 import { Icon } from "@/shared/ui/Icon";
 import { InlineEdit } from "@/shared/ui/InlineEdit";
 import { getCard, updateCard, type BoardRef, type CardChange, type CardDetail } from "../api";
+import { DoneBox, DueButton, Fact } from "./CardFacts";
+import { useCardPanels } from "./useCardPanels";
 import { Description, SectionHeading } from "./Description";
 
 /**
  * A card opened over its board (prototype #cmov .cm): two columns that scroll
  * on their own, the details on the left and comments on the right. Close,
  * Escape outside a field, or a press beside the dialog closes it, but not
- * while a description draft is open. Where the person may not change cards,
+ * while a description draft or a popup is open. Where the person may not change cards,
  * or the card is archived or not on an open list, it only reads.
  */
 export function CardDialog({
@@ -36,8 +39,9 @@ export function CardDialog({
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
-  // An open draft is only left with its own Save or Cancel, so nothing typed is lost.
-  const drafting = () => box.current?.querySelector("[data-draft]") != null;
+  // An open draft is only left with its own Save or Cancel, so nothing typed
+  // is lost; Escape with a popup open closes only the popup.
+  const drafting = () => box.current?.querySelector("[data-draft], [role='dialog']") != null;
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
@@ -148,71 +152,151 @@ function Details({
     }
   }
 
+  const panels = useCardPanels(card, saving, save);
   const done = card.done_at !== null;
+  const cover = inPalette(card.cover_color) ? card.cover_color : null;
   const list = listName(card.list_id);
   // The server refuses changes to an archived card or one in an archived list.
   const changes = editable && card.archived_at === null && list !== undefined;
+  const doneBox = (className: string) => (
+    <DoneBox
+      done={done}
+      disabled={!changes || saving}
+      onToggle={() => void save({ done: !done })}
+      className={className}
+    />
+  );
+  // Without a cover the columns start lower, under the Close and menu buttons.
+  const top = cover ? "pt-5" : "pt-14";
+
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] overflow-hidden max-[900px]:block max-[900px]:overflow-visible">
-      <div className="min-h-0 min-w-0 overflow-y-auto px-[22px] pt-14 pb-7 max-[900px]:overflow-visible max-[900px]:px-[18px]">
-        {problem && (
-          <p role="alert" className="mb-3 rounded-md bg-surface px-3 py-2 text-sm text-danger">
-            {problem}
-          </p>
-        )}
-        <div className="flex items-start gap-2.5">
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={done}
-            aria-label={t("card.markComplete")}
-            disabled={!changes || saving}
-            onClick={() => void save({ done: !done })}
-            className={`mt-[5px] grid size-[22px] shrink-0 place-items-center rounded-full border-2 text-white disabled:cursor-default ${done ? "border-success bg-success" : "border-muted"}`}
-          >
-            {done && <Icon name="check" className="size-3.5" />}
-          </button>
-          <InlineEdit
-            as="h2"
-            value={card.title}
-            label={t("card.titleLabel")}
-            title={t("card.rename")}
-            editable={changes && !saving}
-            maxLength={512}
-            onSave={(title) => void save({ title })}
-            className="flex-1 text-[1.3rem] font-bold"
-            inputClassName="h-9 w-full text-[1.1rem] font-bold"
+    <>
+      {changes && <CardMenuButton panels={panels} />}
+      {cover && <CoverBand cover={cover} changes={changes} panels={panels} />}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] overflow-hidden max-[900px]:block max-[900px]:overflow-visible">
+        <div
+          className={`min-h-0 min-w-0 overflow-y-auto px-[22px] pb-7 max-[900px]:overflow-visible max-[900px]:px-[18px] ${top}`}
+        >
+          {problem && (
+            <p role="alert" className="mb-3 rounded-md bg-surface px-3 py-2 text-sm text-danger">
+              {problem}
+            </p>
+          )}
+          <div className={`flex items-start gap-2.5 ${changes && !cover ? "pr-[170px]" : ""}`}>
+            {doneBox("mt-[5px] size-[22px]")}
+            <InlineEdit
+              as="h2"
+              value={card.title}
+              label={t("card.titleLabel")}
+              title={t("card.rename")}
+              editable={changes && !saving}
+              maxLength={512}
+              onSave={(title) => void save({ title })}
+              className="flex-1 text-[1.3rem] font-bold"
+              inputClassName="h-9 w-full text-[1.1rem] font-bold"
+            />
+          </div>
+          {list === undefined ? (
+            <div className="mb-3.5" />
+          ) : (
+            <p className="mt-1 mb-3.5 ml-1.5 text-[0.85rem] text-muted">
+              {t("card.inList")} <b className="font-semibold text-accent underline">{list}</b>
+            </p>
+          )}
+          {card.due_at !== null && (
+            <div className="mb-[18px] ml-1.5 flex flex-wrap gap-[18px]">
+              <Fact label={t("card.dates")}>
+                {doneBox("size-[18px]")}
+                <div className="relative">
+                  <DueButton
+                    due={card.due_at}
+                    done={done}
+                    disabled={!changes}
+                    onClick={() => panels.open("dates")}
+                  />
+                  {panels.popup({ at: "dates", side: "left" })}
+                </div>
+              </Fact>
+            </div>
+          )}
+          <Description
+            html={card.description}
+            editable={changes}
+            saving={saving}
+            onSave={(description) => save({ description })}
           />
         </div>
-        {list === undefined ? (
-          <div className="mb-3.5" />
-        ) : (
-          <p className="mt-1 mb-3.5 ml-1.5 text-[0.85rem] text-muted">
-            {t("card.inList")} <b className="font-semibold text-accent underline">{list}</b>
-          </p>
-        )}
-        <Description
-          html={card.description}
-          editable={changes}
-          saving={saving}
-          onSave={(description) => save({ description })}
-        />
+        <aside
+          aria-label={t("card.comments")}
+          className={`min-h-0 min-w-0 overflow-y-auto border-l border-line bg-surface px-[22px] pb-7 max-[900px]:overflow-visible max-[900px]:border-t max-[900px]:border-l-0 max-[900px]:pt-4 ${top}`}
+        >
+          <SectionHeading icon="msg">{t("card.comments")}</SectionHeading>
+        </aside>
       </div>
-      <aside
-        aria-label={t("card.comments")}
-        className="min-h-0 min-w-0 overflow-y-auto border-l border-line bg-surface px-[22px] pt-14 pb-7 max-[900px]:overflow-visible max-[900px]:border-t max-[900px]:border-l-0 max-[900px]:pt-4"
+    </>
+  );
+}
+
+type Panels = ReturnType<typeof useCardPanels>;
+
+/** The Card menu button at the top right (prototype .cmenu-btn), over the cover if any. */
+function CardMenuButton({ panels }: { panels: Panels }) {
+  return (
+    <div className="absolute top-2.5 right-[50px] z-[3]">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={panels.isOpen("menu")}
+        title={t("card.menuTitle")}
+        onClick={() => panels.open("menu")}
+        className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-black/35 pr-3 pl-2 text-[0.86rem] font-semibold text-white hover:bg-black/50"
       >
-        <SectionHeading icon="msg">{t("card.comments")}</SectionHeading>
-      </aside>
+        <Icon name="more" />
+        {t("card.menu")}
+      </button>
+      {panels.popup({ at: "menu", side: "right" })}
     </div>
   );
 }
 
-// What a refused change says; a description over the cap gets its own words.
+/** The cover colour across the top of the card, with its Cover button for editors. */
+function CoverBand({
+  cover,
+  changes,
+  panels,
+}: {
+  cover: PaletteKey;
+  changes: boolean;
+  panels: Panels;
+}) {
+  return (
+    <div data-cover={cover} className={`swatch-${cover} relative h-[110px] flex-none`}>
+      {changes && (
+        <div className="absolute right-3 bottom-2.5">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={panels.isOpen("cover")}
+            onClick={() => panels.open("cover")}
+            className="inline-flex h-7 items-center gap-2 rounded-[8px] border border-line bg-surface px-3.5 text-[0.9rem] font-semibold text-ink hover:bg-accent-soft"
+          >
+            <Icon name="image" />
+            {t("card.cover")}
+          </button>
+          {panels.popup({ at: "cover", side: "right" })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// What a refused change says; a description over the cap and a due date out of
+// range get their own words.
 function refusal(error: unknown): string {
   if (!(error instanceof ApiError)) return errorText("UNKNOWN");
-  if (error.code === "VALIDATION_ERROR" && error.details.some((d) => d.field === "description")) {
-    return t("card.descriptionTooLong");
-  }
+  const field = (name: string) =>
+    error.code === "VALIDATION_ERROR" && error.details.some((d) => d.field === name);
+  if (field("description")) return t("card.descriptionTooLong");
+  if (field("due_at")) return t("card.dueOutOfRange");
   return errorText(error.code);
 }

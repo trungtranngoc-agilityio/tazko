@@ -20,11 +20,14 @@ export interface CardDetail extends Card {
   description: string;
 }
 
-/** What one change to a card sends; only the fields given change. */
+/** What one change to a card sends; only the fields given change, and null
+ * takes the due date or the cover off. */
 export interface CardChange {
   title?: string;
   description?: string;
   done?: boolean;
+  due_at?: string | null;
+  cover_color?: string | null;
 }
 
 /** A list with its open cards in order. */

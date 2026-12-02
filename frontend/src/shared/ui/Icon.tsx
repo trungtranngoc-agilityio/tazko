@@ -78,6 +78,19 @@ const PATHS = {
     <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />
   ),
   msg: <path d="M4 5h16v11H9l-5 4z" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="M4 18l5-5 4 4 3-3 4 4" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

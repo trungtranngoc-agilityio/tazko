@@ -56,11 +56,13 @@ export function BoardLists({
       { replace: true },
     );
   // Only the tile's own fields: the board keeps no descriptions.
-  const cardChanged = ({ title, done_at, updated_at, id }: CardDetail) =>
+  const cardChanged = ({ title, done_at, due_at, cover_color, updated_at, id }: CardDetail) =>
     setLists((all) =>
       all.map((l) => ({
         ...l,
-        cards: l.cards.map((c) => (c.id === id ? { ...c, title, done_at, updated_at } : c)),
+        cards: l.cards.map((c) =>
+          c.id === id ? { ...c, title, done_at, due_at, cover_color, updated_at } : c,
+        ),
       })),
     );
   const say = (error: unknown) =>
