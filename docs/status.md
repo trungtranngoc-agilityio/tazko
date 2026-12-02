@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-01 · `dev` at e634f1e (#90) · no open PRs · M2-04 part 3d on `feature/comments-api` (local, not pushed)
+Updated 2026-12-02 · `dev` at 09d7944 (#91) · no open PRs · M2-04 part 4a on `feature/card-dialog-details` (local, not pushed)
 
 ## Now
 
@@ -17,14 +17,17 @@ M2 · Core boards (release 0.2.0):
   - Part 1, card details API: merged (#85). The "Done when" test (`test_card_details.py::test_script_and_event_attributes_never_reach_another_browser`) is in.
   - Parts 2a and 2b, labels and people on a card: merged (f31c097, #87).
   - Parts 3a to 3c, schema, checklists, items and tile counts (D53): merged (#88, #89, #90).
-  - Part 3d, comments API (D54): two commits on `feature/comments-api`, cut from `dev` at e634f1e, not pushed. New module `comments`: `GET` (newest first, `limit` and `before`, `{items, next}`) and `POST .../cards/{id}/comments`, `PATCH` and `DELETE .../comments/{id}` for the author only (403 `NOT_YOUR_COMMENT`, project owners too); `author` with id and name from the people copy, null when gone; observers write nothing, even their own (D5); events carry ids, never the text; every card read carries `comments`. api-design.md now allows `before` for newest-first lists.
-  - scripts/ci.sh green (172 vitest, 860 pytest, 97.2% coverage). Backend only; e2e not run (no web change).
-  - Reviewer agent ran (M2, base `origin/dev`): three should (activity and the edit event untested, status.md) and nits, fixed in the second commit (edit and delete counted as activity, edit and delete events checked, the author-gone test deletes the person, PATCH validation, trimming noted in D54, `before` written into api-design.md). Open for the owner: Q-M2-1 in M2.md (nobody can remove a comment that is not theirs). Won't fix: size (about 650 lines, 310 of them tests, one concern).
+  - Part 3d, comments API (D54): merged (#91). Open for the owner: Q-M2-1 in M2.md (nobody can remove a comment that is not theirs).
+  - Part 4 split into 4a (dialog, title, done, description) and 4b (Card menu, Dates, Cover) (D55).
+  - Part 4a, card dialog details (D55): two commits on `feature/card-dialog-details`, cut from `dev` at 09d7944, not pushed. A tile opens its card (`?card=<id>`, replaced in the address); two columns, the right one only its heading until part 6; title and done save at once and the tile follows; the description shows the server's cleaned HTML and is edited with TipTap (owner's choice, MIT), its own chunk fetched when an editor opens a card (initial JS 136 KB gzip, editor 133 KB gzip). Observers, archived cards and cards whose list is not open only read.
+  - scripts/ci.sh green (193 vitest, backend unchanged at 97.2%). e2e `card.spec.ts` and `board.spec.ts` green, light and dark (installed Chrome). Visual check in M2.md.
+  - Security agent: one should, fixed in the second commit (the editor's injected `<style>` is refused by the site's CSP: `injectCSS: false`, its rules in index.css, test).
+  - Reviewer agent (M2, base `origin/dev`), outcomes for the PR description. Fixed in the second commit: Escape or a press beside the dialog no longer drops an open draft; a lazy chunk that fails to load shows a message (`shared/ui/LoadFailed`); a description over the cap says so, and the refused-save test uses a real code; tests for Escape in the title and link boxes; archived cards and cards whose list is not open only read; the link placeholder in i18n and the link message names http too; D55 says the editor is fetched when an editor opens a card; the dialog has a name while loading; one `typingIn` helper for Popover and the dialog; the board copies only tile fields; the tile opens from a `div role="button"` because some browsers start no drag from a button. Won't fix: size (about 1300 lines, half tests; splitting the editor from the dialog leaves a dialog that cannot edit its description), toolbar glyphs (symbols, the labels come from i18n), function length (mostly markup), no focus trap (as in every dialog so far; for a later accessibility pass).
 
 ## Next
 
-1. Owner: push `feature/comments-api` and open its PR into `dev` (or say so and the agent does it); merge; answer Q-M2-1 in M2.md. Delete `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
-2. M2-04 part 4: card dialog, details (the first screen part; open design/ first).
+1. Owner: push `feature/card-dialog-details` and open its PR into `dev` (or say so and the agent does it); merge. Answer Q-M2-1 in M2.md. Delete `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
+2. M2-04 part 4b: Card menu with Dates (due date and time, no "Remind me", deviation #3, e2e) and Cover (open design/ first: pCmenu, pDates, pCover).
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
 4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`.
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompanyLayout } from "@/app/layouts/CompanyLayout";
@@ -276,6 +276,16 @@ describe("card dialog", () => {
     expect(within(description).getByText("Ship it by Friday").tagName).toBe("STRONG");
   });
 
+  it("the editor adds no inline style, which the site's content policy refuses", async () => {
+    signedIn();
+    show();
+    const before = document.querySelectorAll("style").length;
+
+    await openEditor();
+
+    expect(document.querySelectorAll("style")).toHaveLength(before);
+  });
+
   it("ctrl+enter saves the description", async () => {
     const calls = signedIn({ [`PATCH ${C}`]: { status: 200, body: detail() } });
     show();
@@ -333,13 +343,15 @@ describe("card dialog", () => {
     fireEvent.change(address, { target: { value: "javascript:alert(1)" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Enter a link that starts with https://");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Enter a link that starts with https:// or http://",
+    );
     expect(screen.getByRole("textbox", { name: "Description" }).querySelector("a")).toBeNull();
     expect(writes(calls)).toEqual([]);
   });
 
   it("a refused save keeps the draft", async () => {
-    signedIn({ [`PATCH ${C}`]: { status: 422, body: apiError("VALIDATION_FAILED") } });
+    signedIn({ [`PATCH ${C}`]: { status: 409, body: apiError("BOARD_CLOSED") } });
     show();
 
     const editor = await openEditor();
@@ -347,9 +359,93 @@ describe("card dialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Bold" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This board is closed. Reopen it to make changes.",
+    );
     const still = screen.getByRole("textbox", { name: "Description" });
     expect(still.querySelector("strong")).toHaveTextContent("Ship it by Friday");
+  });
+
+  it("a description over the cap says so", async () => {
+    const tooLong = {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "description: too long",
+        details: [{ field: "description", message: "at most 20000 characters" }],
+      },
+    };
+    signedIn({ [`PATCH ${C}`]: { status: 422, body: tooLong } });
+    show();
+
+    await openEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The description is too long. Keep it under 20,000 characters.",
+    );
+    expect(screen.getByRole("textbox", { name: "Description" })).toBeVisible();
+  });
+
+  it("an open draft keeps the card open on escape and a press beside it", async () => {
+    signedIn();
+    show();
+
+    await openEditor();
+    const save = screen.getByRole("button", { name: "Save" });
+    save.focus();
+    fireEvent.keyDown(save, { key: "Escape" });
+    fireEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+
+    expect(screen.getByRole("textbox", { name: "Description" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Write the brief" })).toBeVisible();
+  });
+
+  it("escape in the title or link box keeps the card open", async () => {
+    signedIn();
+    show();
+
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Write the brief" }));
+    const title = within(dialog).getByRole("textbox", { name: "Card title" });
+    fireEvent.change(title, { target: { value: "Something else" } });
+    fireEvent.keyDown(title, { key: "Escape" });
+    expect(within(dialog).queryByRole("textbox", { name: "Card title" })).toBeNull();
+    expect(within(dialog).getByRole("heading", { level: 2 })).toHaveTextContent("Write the brief");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit the description" }));
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Link" }, { timeout: 5000 }));
+    fireEvent.keyDown(within(dialog).getByRole("textbox", { name: "Link address" }), {
+      key: "Escape",
+    });
+    expect(screen.getByRole("dialog", { name: "Write the brief" })).toBeVisible();
+  });
+
+  it("an archived card, or one whose list is not on the board, only reads", async () => {
+    signedIn({
+      [`GET ${B}/cards/103`]: {
+        status: 200,
+        body: {
+          ...tile(103, "Old idea", { archived_at: "2026-11-20T10:00:00.000Z" }),
+          description: "<p>Kept</p>",
+        },
+      },
+      [`GET ${B}/cards/104`]: {
+        status: 200,
+        body: { ...tile(104, "Parked", { list_id: 99 }), description: "<p>Kept</p>" },
+      },
+    });
+    for (const [id, name] of [
+      [103, "Old idea"],
+      [104, "Parked"],
+    ] as const) {
+      show(`/c/harbor/p/5/b/7?card=${id}`);
+      const dialog = await screen.findByRole("dialog", { name });
+      expect(within(dialog).getByRole("checkbox", { name: "Mark complete" })).toBeDisabled();
+      expect(within(dialog).queryByRole("button", { name })).toBeNull();
+      expect(within(dialog).queryByRole("button", { name: "Edit the description" })).toBeNull();
+      if (id === 104) expect(within(dialog).queryByText("in list")).toBeNull();
+      cleanup();
+    }
   });
 
   it("an empty description invites one", async () => {

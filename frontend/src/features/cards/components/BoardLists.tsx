@@ -55,11 +55,14 @@ export function BoardLists({
       },
       { replace: true },
     );
-  const cardChanged = (card: CardDetail) =>
-    change(card.list_id, (l) => ({
-      ...l,
-      cards: l.cards.map((c) => (c.id === card.id ? card : c)),
-    }));
+  // Only the tile's own fields: the board keeps no descriptions.
+  const cardChanged = ({ title, done_at, updated_at, id }: CardDetail) =>
+    setLists((all) =>
+      all.map((l) => ({
+        ...l,
+        cards: l.cards.map((c) => (c.id === id ? { ...c, title, done_at, updated_at } : c)),
+      })),
+    );
   const say = (error: unknown) =>
     setProblem(errorText(error instanceof ApiError ? error.code : "UNKNOWN"));
   async function attempt(action: () => Promise<void>): Promise<boolean> {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api";
 import { errorText, t } from "@/shared/i18n";
+import { typingIn } from "@/shared/lib/typing";
 import { useAsync } from "@/shared/lib/useAsync";
 import { Icon } from "@/shared/ui/Icon";
 import { InlineEdit } from "@/shared/ui/InlineEdit";
@@ -10,8 +11,9 @@ import { Description, SectionHeading } from "./Description";
 /**
  * A card opened over its board (prototype #cmov .cm): two columns that scroll
  * on their own, the details on the left and comments on the right. Close,
- * Escape outside a field, or a press beside the dialog closes it. Where the
- * person may not change cards, it only reads.
+ * Escape outside a field, or a press beside the dialog closes it, but not
+ * while a description draft is open. Where the person may not change cards,
+ * or the card is archived or not on an open list, it only reads.
  */
 export function CardDialog({
   slug,
@@ -34,17 +36,16 @@ export function CardDialog({
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+  // An open draft is only left with its own Save or Cancel, so nothing typed is lost.
+  const drafting = () => box.current?.querySelector("[data-draft]") != null;
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     box.current?.focus();
     // Escape in a field belongs to that field (a title being renamed, the editor).
     const escape = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      const field =
-        ["INPUT", "TEXTAREA"].includes(target.tagName) ||
-        target.closest('[contenteditable="true"]') !== null;
-      if (event.key === "Escape" && !event.defaultPrevented && !field) close.current();
+      if (event.key !== "Escape" || event.defaultPrevented || typingIn(event.target)) return;
+      if (!drafting()) close.current();
     };
     document.addEventListener("keydown", escape);
     return () => {
@@ -55,11 +56,17 @@ export function CardDialog({
 
   // The dialog is named after the card, also once it is renamed.
   const [renamed, setRenamed] = useState<string>();
-  const title = renamed ?? (loaded.kind === "ready" ? loaded.value.title : undefined);
+  const title =
+    renamed ??
+    (loaded.kind === "ready"
+      ? loaded.value.title
+      : loaded.kind === "failed"
+        ? t("card.notFound")
+        : t("session.loading"));
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !drafting()) onClose();
       }}
       className="fixed inset-0 z-[55] overflow-y-auto overscroll-contain bg-[rgba(15,15,30,0.55)] px-3 py-9"
     >
@@ -134,7 +141,7 @@ function Details({
       onChanged(changed);
       return true;
     } catch (error) {
-      setProblem(errorText(error instanceof ApiError ? error.code : "UNKNOWN"));
+      setProblem(refusal(error));
       return false;
     } finally {
       setSaving(false);
@@ -142,6 +149,9 @@ function Details({
   }
 
   const done = card.done_at !== null;
+  const list = listName(card.list_id);
+  // The server refuses changes to an archived card or one in an archived list.
+  const changes = editable && card.archived_at === null && list !== undefined;
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] overflow-hidden max-[900px]:block max-[900px]:overflow-visible">
       <div className="min-h-0 min-w-0 overflow-y-auto px-[22px] pt-14 pb-7 max-[900px]:overflow-visible max-[900px]:px-[18px]">
@@ -156,7 +166,7 @@ function Details({
             role="checkbox"
             aria-checked={done}
             aria-label={t("card.markComplete")}
-            disabled={!editable || saving}
+            disabled={!changes || saving}
             onClick={() => void save({ done: !done })}
             className={`mt-[5px] grid size-[22px] shrink-0 place-items-center rounded-full border-2 text-white disabled:cursor-default ${done ? "border-success bg-success" : "border-muted"}`}
           >
@@ -167,20 +177,23 @@ function Details({
             value={card.title}
             label={t("card.titleLabel")}
             title={t("card.rename")}
-            editable={editable && !saving}
+            editable={changes && !saving}
             maxLength={512}
             onSave={(title) => void save({ title })}
             className="flex-1 text-[1.3rem] font-bold"
             inputClassName="h-9 w-full text-[1.1rem] font-bold"
           />
         </div>
-        <p className="mt-1 mb-3.5 ml-1.5 text-[0.85rem] text-muted">
-          {t("card.inList")}{" "}
-          <b className="font-semibold text-accent underline">{listName(card.list_id)}</b>
-        </p>
+        {list === undefined ? (
+          <div className="mb-3.5" />
+        ) : (
+          <p className="mt-1 mb-3.5 ml-1.5 text-[0.85rem] text-muted">
+            {t("card.inList")} <b className="font-semibold text-accent underline">{list}</b>
+          </p>
+        )}
         <Description
           html={card.description}
-          editable={editable}
+          editable={changes}
           saving={saving}
           onSave={(description) => save({ description })}
         />
@@ -193,4 +206,13 @@ function Details({
       </aside>
     </div>
   );
+}
+
+// What a refused change says; a description over the cap gets its own words.
+function refusal(error: unknown): string {
+  if (!(error instanceof ApiError)) return errorText("UNKNOWN");
+  if (error.code === "VALIDATION_ERROR" && error.details.some((d) => d.field === "description")) {
+    return t("card.descriptionTooLong");
+  }
+  return errorText(error.code);
 }

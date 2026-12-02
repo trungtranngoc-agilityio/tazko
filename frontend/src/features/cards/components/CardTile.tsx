@@ -29,13 +29,21 @@ export function CardTile({
       onDragEnd={draggable !== undefined ? onDragEnd : undefined}
       className={`shrink-0 rounded-[9px] border border-transparent bg-surface text-[0.9rem] leading-snug [overflow-wrap:anywhere] shadow-[var(--tz-list-shadow)] hover:border-line ${lifted ? "opacity-40" : ""}`}
     >
-      <button
-        type="button"
+      {/* Not a <button>: some browsers start no drag from a button. */}
+      <div
+        role="button"
+        tabIndex={0}
         onClick={onOpen}
-        className={`block w-full rounded-[9px] px-2.5 py-2 text-left ${draggable ? "cursor-grab" : ""}`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
+        className={`rounded-[9px] px-2.5 py-2 ${draggable ? "cursor-grab" : "cursor-pointer"}`}
       >
         {card.title}
-      </button>
+      </div>
     </article>
   );
 }

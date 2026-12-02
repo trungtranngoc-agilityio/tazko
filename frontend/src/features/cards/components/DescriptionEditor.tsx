@@ -40,6 +40,8 @@ export default function DescriptionEditor({
     ],
     content: initial,
     autofocus: "end",
+    // The site's content policy refuses inline styles; index.css has the editor's rules.
+    injectCSS: false,
     editorProps: {
       attributes: {
         role: "textbox",
@@ -70,7 +72,7 @@ export default function DescriptionEditor({
   keys.current = { save, cancel: onCancel };
 
   return (
-    <div>
+    <div data-draft="">
       <div className="overflow-hidden rounded-[10px] border border-accent bg-surface">
         <Toolbar editor={editor} />
         <EditorContent editor={editor} />
@@ -175,7 +177,7 @@ function LinkRow({ editor, onDone }: { editor: Editor; onDone: () => void }) {
         <input
           autoFocus
           aria-label={t("card.linkAddress")}
-          placeholder="https://"
+          placeholder={t("card.linkPlaceholder")}
           value={address}
           onChange={(e) => {
             setAddress(e.target.value);
