@@ -19,24 +19,26 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   );
 }
 
-/** The round done box (prototype .chk), beside the title and the due date. */
+/** The round done box (prototype .chk), beside the title and the due date, and on a tile. */
 export function DoneBox({
   done,
   disabled,
   onToggle,
   className,
+  label = t("card.markComplete"),
 }: {
   done: boolean;
   disabled: boolean;
   onToggle: () => void;
   className: string;
+  label?: string;
 }) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={done}
-      aria-label={t("card.markComplete")}
+      aria-label={label}
       disabled={disabled}
       onClick={onToggle}
       className={`grid shrink-0 place-items-center rounded-full border-2 text-white disabled:cursor-default ${done ? "border-ok bg-ok" : "border-muted"} ${className}`}

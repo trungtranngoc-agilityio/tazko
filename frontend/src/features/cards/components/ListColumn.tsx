@@ -3,7 +3,7 @@ import { t } from "@/shared/i18n";
 import { Icon } from "@/shared/ui/Icon";
 import { InlineEdit } from "@/shared/ui/InlineEdit";
 import { Popover } from "@/shared/ui/Popover";
-import type { Label, List } from "../api";
+import type { Label, List, Person } from "../api";
 import type { Drag } from "../drag";
 import { CardTile } from "./CardTile";
 import { Composer } from "./Composer";
@@ -15,6 +15,7 @@ import { Composer } from "./Composer";
 export function ListColumn({
   list,
   labels,
+  people,
   editable,
   draggable,
   lifted,
@@ -27,9 +28,11 @@ export function ListColumn({
   onAddCard,
   onArchive,
   onOpenCard,
+  onDone,
 }: {
   list: List;
   labels: Label[];
+  people: Person[];
   editable: boolean;
   draggable: boolean;
   lifted: Drag | null;
@@ -42,6 +45,7 @@ export function ListColumn({
   onAddCard: (title: string) => Promise<boolean>;
   onArchive: () => void;
   onOpenCard: (cardId: number) => void;
+  onDone: (cardId: number, done: boolean) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -148,11 +152,13 @@ export function ListColumn({
             <CardTile
               card={card}
               labels={labels}
+              people={people}
               draggable={drags}
               lifted={lifted?.kind === "card" && lifted.id === card.id}
               onDragStart={(e) => onDragStart({ kind: "card", id: card.id }, e)}
               onDragEnd={onDragEnd}
               onOpen={() => onOpenCard(card.id)}
+              onDone={editable ? (done) => onDone(card.id, done) : undefined}
             />
           </Fragment>
         ))}

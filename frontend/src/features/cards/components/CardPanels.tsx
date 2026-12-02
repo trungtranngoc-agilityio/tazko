@@ -16,7 +16,7 @@ export function CardMenu({ onPick }: { onPick: (panel: Panel) => void }) {
   const item = (panel: Panel, icon: IconName, label: string) => (
     <button
       type="button"
-      data-first={panel === "labels" ? true : undefined}
+      data-first={panel === "members" ? true : undefined}
       onClick={() => onPick(panel)}
       className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-[7px] text-left hover:bg-sunken"
     >
@@ -27,6 +27,7 @@ export function CardMenu({ onPick }: { onPick: (panel: Panel) => void }) {
   return (
     <>
       <p className={`${caps} px-2.5 pt-0.5 pb-1`}>{t("card.addToCard")}</p>
+      {item("members", "user", t("card.members"))}
       {item("labels", "tag", t("card.labels"))}
       {item("dates", "clock", t("card.dates"))}
       {item("cover", "image", t("card.cover"))}

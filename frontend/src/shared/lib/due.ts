@@ -40,6 +40,11 @@ export function dueLabel(due: string): string {
   return `${day}, ${time}`;
 }
 
+/** A due date on a card tile, without the time: "Dec 5". */
+export function dueDay(due: string): string {
+  return new Date(due).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 export function dueState(due: string, done: boolean, now = new Date()): DueState {
   if (done) return "complete";
   const left = new Date(due).getTime() - now.getTime();

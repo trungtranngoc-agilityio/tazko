@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- In a card, owners and members open Members from the Card menu or the + beside the card's people and put someone who opens the board on the card or take them off; observers are listed but never offered. Card tiles show the people on the card, its due date (overdue, due soon or complete) and a done box that owners and members tick without opening the card. `GET .../boards/{id}/people` lists who may open a board, with their role.
 - In a card, owners and members open Labels from the Card menu or the + beside the card's labels: find a label, put it on or take it off, make one (a name, or a colour only) and rename, recolour or delete one. The card and its tile show its labels; observers only see them.
 - In a card, owners and members open the Card menu to set a due date and time (shown as overdue, due soon or complete) and a cover colour, which the tile shows too; observers only see them.
 - A card tile opens the card in a dialog over the board, with the card in the address so a reload opens it again: owners and members rename it, mark it done and write its description with a formatting toolbar (bold, italic, strikethrough, heading, quote, lists, code, links); observers only read it.

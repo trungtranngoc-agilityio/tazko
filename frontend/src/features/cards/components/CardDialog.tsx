@@ -13,10 +13,13 @@ import {
   type CardChange,
   type CardDetail,
   type Label,
+  type Person,
 } from "../api";
 import { labelActions } from "../labelActions";
+import { memberActions } from "../memberActions";
 import { DoneBox, DueButton, Fact } from "./CardFacts";
 import { LabelChips } from "./Labels";
+import { MemberFaces } from "./Members";
 import { useCardPanels } from "./useCardPanels";
 import { Description, SectionHeading } from "./Description";
 
@@ -34,6 +37,7 @@ export function CardDialog({
   listName,
   labels,
   onLabels,
+  people,
   editable,
   onClose,
   onChanged,
@@ -44,6 +48,7 @@ export function CardDialog({
   listName: (listId: number) => string | undefined;
   labels: Label[];
   onLabels: Dispatch<SetStateAction<Label[]>>;
+  people: Person[];
   editable: boolean;
   onClose: () => void;
   onChanged: (card: CardDetail) => void;
@@ -112,6 +117,7 @@ export function CardDialog({
             listName={listName}
             labels={labels}
             onLabels={onLabels}
+            people={people}
             editable={editable}
             onChanged={(card) => {
               setRenamed(card.title);
@@ -139,6 +145,7 @@ function Details({
   listName,
   labels,
   onLabels,
+  people,
   editable,
   onChanged,
 }: {
@@ -148,6 +155,7 @@ function Details({
   listName: (listId: number) => string | undefined;
   labels: Label[];
   onLabels: Dispatch<SetStateAction<Label[]>>;
+  people: Person[];
   editable: boolean;
   onChanged: (card: CardDetail) => void;
 }) {
@@ -176,12 +184,14 @@ function Details({
   const save = (change: CardChange) =>
     attempt(async () => show(await updateCard(slug, board, card.id, change)));
   const labelling = labelActions({ slug, board, card, labels, setLabels: onLabels, attempt, show });
+  const assigning = memberActions({ slug, board, card, people, attempt, show });
 
-  const panels = useCardPanels(card, saving, save, labelling);
+  const panels = useCardPanels(card, saving, save, labelling, assigning);
   const done = card.done_at !== null;
   const cover = inPalette(card.cover_color) ? card.cover_color : null;
   const list = listName(card.list_id);
   const hasLabels = labels.some((l) => card.label_ids.includes(l.id));
+  const hasMembers = people.some((p) => card.member_ids.includes(p.user_id));
   // The server refuses changes to an archived card or one in an archived list.
   const changes = editable && card.archived_at === null && list !== undefined;
   const doneBox = (className: string) => (
@@ -229,8 +239,16 @@ function Details({
               {t("card.inList")} <b className="font-semibold text-accent underline">{list}</b>
             </p>
           )}
-          {(card.due_at !== null || hasLabels || changes) && (
+          {(hasMembers || hasLabels || card.due_at !== null || changes) && (
             <div className="mb-[18px] ml-1.5 flex flex-wrap gap-[18px]">
+              {(hasMembers || changes) && (
+                <MembersFact
+                  people={people}
+                  on={card.member_ids}
+                  changes={changes}
+                  panels={panels}
+                />
+              )}
               {(hasLabels || changes) && (
                 <LabelsFact
                   labels={labels}
@@ -295,6 +313,26 @@ function CardMenuButton({ panels }: { panels: Panels }) {
   );
 }
 
+/** The people on the card, with the button that opens the Members popup for editors. */
+function MembersFact({
+  people,
+  on,
+  changes,
+  panels,
+}: {
+  people: Person[];
+  on: number[];
+  changes: boolean;
+  panels: Panels;
+}) {
+  return (
+    <Fact label={t("card.members")}>
+      <MemberFaces people={people} on={on} size="card" />
+      {changes && <AddButton panel="members" label={t("card.addMembers")} panels={panels} />}
+    </Fact>
+  );
+}
+
 /** The labels the card wears, with the button that opens the Labels popup for editors. */
 function LabelsFact({
   labels,
@@ -310,22 +348,35 @@ function LabelsFact({
   return (
     <Fact label={t("card.labels")}>
       <LabelChips labels={labels} worn={worn} size="card" />
-      {changes && (
-        <div className="relative">
-          <button
-            type="button"
-            aria-label={t("card.editLabels")}
-            aria-haspopup="dialog"
-            aria-expanded={panels.isOpen("labels")}
-            onClick={() => panels.open("labels")}
-            className="grid size-7 place-items-center rounded-full bg-sunken text-muted hover:bg-accent-soft hover:text-accent"
-          >
-            <Icon name="plus" className="size-4" />
-          </button>
-          {panels.popup({ at: "labels", side: "left" })}
-        </div>
-      )}
+      {changes && <AddButton panel="labels" label={t("card.editLabels")} panels={panels} />}
     </Fact>
+  );
+}
+
+/** The round + beside a fact (prototype .addb), with the popup it opens. */
+function AddButton({
+  panel,
+  label,
+  panels,
+}: {
+  panel: "members" | "labels";
+  label: string;
+  panels: Panels;
+}) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label={label}
+        aria-haspopup="dialog"
+        aria-expanded={panels.isOpen(panel)}
+        onClick={() => panels.open(panel)}
+        className="grid size-7 place-items-center rounded-full bg-sunken text-muted hover:bg-accent-soft hover:text-accent"
+      >
+        <Icon name="plus" className="size-4" />
+      </button>
+      {panels.popup({ at: panel, side: "left" })}
+    </div>
   );
 }
 

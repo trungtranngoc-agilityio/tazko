@@ -1,7 +1,15 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router";
 import { BoardHeader, editsCards, getBoard, type Board } from "@/features/boards";
-import { BoardLists, boardLabels, boardLists, type Label, type List } from "@/features/cards";
+import {
+  BoardLists,
+  boardLabels,
+  boardLists,
+  boardPeople,
+  type Label,
+  type List,
+  type Person,
+} from "@/features/cards";
 import { useCompany } from "@/features/orgs";
 import { project as loadProject, type Project } from "@/features/projects";
 import { errorText, t } from "@/shared/i18n";
@@ -21,12 +29,14 @@ export function BoardPage() {
   const at = { id: boardId, project_id: projectId };
   const [lists, reloadLists] = useAsync(() => boardLists(slug, at), `lists:${key}`);
   const [labels, reloadLabels] = useAsync(() => boardLabels(slug, at), `labels:${key}`);
-  const states = [project, board, lists, labels];
+  const [people, reloadPeople] = useAsync(() => boardPeople(slug, at), `people:${key}`);
+  const states = [project, board, lists, labels, people];
   const reload = () => {
     if (project.kind === "failed") reloadProject();
     if (board.kind === "failed") reloadBoard();
     if (lists.kind === "failed") reloadLists();
     if (labels.kind === "failed") reloadLabels();
+    if (people.kind === "failed") reloadPeople();
   };
   const failed = states.find((s) => s.kind === "failed");
 
@@ -58,7 +68,8 @@ export function BoardPage() {
     project.kind !== "ready" ||
     board.kind !== "ready" ||
     lists.kind !== "ready" ||
-    labels.kind !== "ready"
+    labels.kind !== "ready" ||
+    people.kind !== "ready"
   ) {
     return (
       <p role="status" className="p-7 text-muted">
@@ -75,6 +86,7 @@ export function BoardPage() {
       board={board.value}
       lists={lists.value}
       labels={labels.value}
+      people={people.value}
     />
   );
 }
@@ -86,6 +98,7 @@ function Screen({
   board: loaded,
   lists,
   labels,
+  people: loadedPeople,
 }: {
   slug: string;
   company: string;
@@ -93,8 +106,26 @@ function Screen({
   board: Board;
   lists: List[];
   labels: Label[];
+  people: Person[];
 }) {
   const [board, setBoard] = useState(loaded);
+  const [people, setPeople] = useState(loadedPeople);
+  // A changed access list changes who opens the board, and the server takes
+  // the people left off it off the cards: read who opens it again.
+  const access = `${board.restricted}:${String(board.access)}`;
+  const seen = useRef(access);
+  useEffect(() => {
+    if (seen.current === access) return;
+    seen.current = access;
+    let live = true;
+    boardPeople(slug, { id: board.id, project_id: board.project_id }).then(
+      (found) => live && setPeople(found),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [access, slug, board.id, board.project_id]);
   return (
     <div className={`board-bg-${board.background ?? "dusk"} flex h-screen min-w-0 flex-col`}>
       <BoardHeader
@@ -109,6 +140,7 @@ function Screen({
         board={board}
         lists={lists}
         labels={labels}
+        people={people}
         editable={editsCards(project, board)}
       />
     </div>

@@ -1,7 +1,8 @@
 import { api } from "@/shared/api";
 
 /** What a card tile shows. `rank` sorts the cards of a list as plain text;
- * `label_ids` are labels of its board, smallest id first. */
+ * `label_ids` are labels of its board and `member_ids` the people on it,
+ * smallest id first. */
 export interface Card {
   id: number;
   list_id: number;
@@ -14,6 +15,7 @@ export interface Card {
   updated_at: string;
   archived_at: string | null;
   label_ids: number[];
+  member_ids: number[];
 }
 
 /** A label of the board; the name may be empty, a colour only. */
@@ -23,6 +25,14 @@ export interface Label {
   name: string;
   color: string;
   created_at: string;
+}
+
+/** Someone who may open the board; an observer is never put on a card. */
+export interface Person {
+  user_id: number;
+  name: string;
+  avatar_url: string | null;
+  role: "owner" | "member" | "observer";
 }
 
 /** A card as its dialog shows it: the tile's fields and the description,
@@ -178,6 +188,24 @@ export function wearLabel(
   on: boolean,
 ): Promise<void> {
   return api<void>(`${at(slug, board)}/cards/${cardId}/labels/${labelId}`, {
+    method: on ? "PUT" : "DELETE",
+  });
+}
+
+/** Everyone who may open the board, by name. */
+export function boardPeople(slug: string, board: BoardRef): Promise<Person[]> {
+  return api<Person[]>(`${at(slug, board)}/people`);
+}
+
+/** Puts someone on the card, or takes them off. */
+export function assign(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  personId: number,
+  on: boolean,
+): Promise<void> {
+  return api<void>(`${at(slug, board)}/cards/${cardId}/members/${personId}`, {
     method: on ? "PUT" : "DELETE",
   });
 }
