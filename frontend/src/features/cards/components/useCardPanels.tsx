@@ -47,13 +47,16 @@ export function useCardPanels(
   const open = (where: Panel) => setPanel(at === where ? null : { kind: where, at: where });
   const editing =
     panel?.label === undefined ? undefined : labels.all.find((l) => l.id === panel.label);
+  // A label deleted while its editor is open shows the list again, so a save
+  // never makes a new label out of an edit.
+  const kind = panel?.kind === "label" && panel.label != null && !editing ? "labels" : panel?.kind;
   const title =
-    panel?.kind === "label"
+    kind === "label"
       ? t(editing ? "card.editLabel" : "card.createLabel")
-      : t(TITLES[panel?.kind ?? "menu"]);
+      : t(TITLES[kind ?? "menu"]);
 
   const body = (where: Panel) => {
-    switch (panel?.kind) {
+    switch (kind) {
       case "labels":
         return (
           <LabelsPanel
@@ -101,10 +104,18 @@ export function useCardPanels(
     panel !== null &&
     at === where && (
       <Popover
-        key={`${panel.kind}:${panel.label ?? ""}`}
+        key={`${kind}:${kind === "label" ? (panel.label ?? "") : ""}`}
         title={title}
         closeLabel={t("card.closePanel")}
         onClose={close}
+        back={
+          kind === "label"
+            ? {
+                label: t("card.backToLabels"),
+                onBack: () => setPanel({ kind: "labels", at: where }),
+              }
+            : undefined
+        }
         className={`${side === "left" ? "left-0" : "right-0"} ${panel.kind === "menu" ? "w-[270px]" : ""}`}
       >
         {body(where)}

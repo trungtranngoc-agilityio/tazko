@@ -10,6 +10,7 @@ import {
   show,
   signedIn,
   tile,
+  where,
   writes,
   type Routes,
 } from "@/test/boardPage";
@@ -73,6 +74,49 @@ describe("labels on a card", () => {
     const labels = within(tileOf("Write the brief")).getByRole("list", { name: "Labels" });
     expect(labelsOn(labels)).toEqual(["Urgent", "Teal label"]);
     expect(within(tileOf("Pick a date")).queryByRole("list", { name: "Labels" })).toBeNull();
+  });
+
+  it("a press on a tile's labels opens its card", async () => {
+    board();
+    show();
+
+    await screen.findByRole("button", { name: "Write the brief" });
+    fireEvent.click(within(tileOf("Write the brief")).getByRole("list", { name: "Labels" }));
+    expect(await screen.findByRole("dialog", { name: "Write the brief" })).toBeVisible();
+    expect(where).toBe("/c/harbor/p/5/b/7?card=101");
+  });
+
+  it("the board waits for its labels, and a failed load tries again", async () => {
+    let fail = true;
+    board({
+      [`GET ${B}/labels`]: () =>
+        fail
+          ? { status: 500, body: apiError("INTERNAL") }
+          : { status: 200, body: [URGENT, TEAL, DESIGN] },
+    });
+    show();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Something went wrong on our side. Try again.",
+    );
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("button", { name: "Write the brief" });
+    expect(labelsOn(tileOf("Write the brief"))).toEqual(["Urgent", "Teal label"]);
+  });
+
+  it("a card with no labels offers the labels button to a member", async () => {
+    board({
+      [`GET ${B}/cards/102`]: { status: 200, body: detail(tile(102, "Pick a date")) },
+    });
+    show();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Pick a date" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pick a date" });
+    const fact = within(dialog).getByRole("group", { name: "Labels" });
+    expect(labelsOn(fact)).toEqual([]);
+    fireEvent.click(within(fact).getByRole("button", { name: "Edit labels" }));
+    expect(await screen.findByRole("dialog", { name: "Labels" })).toBeVisible();
   });
 
   it("the card shows its labels and the card menu offers them to a member", async () => {
@@ -141,6 +185,12 @@ describe("labels on a card", () => {
     });
     expect(within(panel).getByRole("button", { name: "Design" })).toBeVisible();
     expect(within(panel).queryByRole("button", { name: "Urgent" })).toBeNull();
+
+    fireEvent.change(within(panel).getByRole("searchbox", { name: "Search labels" }), {
+      target: { value: "teal" },
+    });
+    expect(within(panel).getByRole("button", { name: "Teal label" })).toBeVisible();
+    expect(within(panel).queryByRole("button", { name: "Design" })).toBeNull();
   });
 
   it("a member creates a label, which the popup lists", async () => {
@@ -217,6 +267,23 @@ describe("labels on a card", () => {
     expect(labelsOn(tileOf("Write the brief"))).toEqual(["Teal label"]);
   });
 
+  it("back in the label view returns to the labels and saves nothing", async () => {
+    const calls = board();
+    show();
+
+    const { panel } = await labelsPopup();
+    fireEvent.click(within(panel).getByRole("button", { name: "Edit label Urgent" }));
+    const edit = await screen.findByRole("dialog", { name: "Edit label" });
+    fireEvent.change(within(edit).getByRole("textbox", { name: "Name" }), {
+      target: { value: "Late" },
+    });
+    fireEvent.click(within(edit).getByRole("button", { name: "Back to labels" }));
+
+    const back = await screen.findByRole("dialog", { name: "Labels" });
+    expect(within(back).getByRole("button", { name: "Urgent" })).toBeVisible();
+    expect(writes(calls)).toEqual([]);
+  });
+
   it("a refused label change says why and keeps the popup open", async () => {
     board({ [`POST ${B}/labels`]: { status: 409, body: apiError("TOO_MANY_LABELS") } });
     show();
@@ -233,13 +300,20 @@ describe("labels on a card", () => {
   });
 
   it("an observer reads the labels with nothing to change", async () => {
-    board({}, "observer");
+    board(
+      { [`GET ${B}/cards/102`]: { status: 200, body: detail(tile(102, "Pick a date")) } },
+      "observer",
+    );
     show();
 
     const dialog = await open();
     const fact = within(dialog).getByRole("group", { name: "Labels" });
     expect(labelsOn(fact)).toEqual(["Urgent", "Teal label"]);
     expect(within(fact).queryByRole("button")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close card" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pick a date" }));
+    const bare = await screen.findByRole("dialog", { name: "Pick a date" });
+    expect(within(bare).queryByRole("group", { name: "Labels" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Card menu" })).toBeNull();
   });
 });

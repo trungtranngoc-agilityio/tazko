@@ -7,12 +7,12 @@ import type { Label } from "../api";
 const button =
   "h-[30px] rounded-[8px] border px-2.5 text-[0.82rem] font-semibold disabled:opacity-50";
 
-// A label's name, or for a colour-only label its colour, for screen readers.
+// A label's name, or for a colour-only label its colour ("Teal label"), for
+// screen readers and the search; a colour the web app does not know is "Label".
 function named(label: Label): string {
   if (label.name) return label.name;
-  return t("card.colorLabel", {
-    color: inPalette(label.color) ? t(`color.${label.color}`) : label.color,
-  });
+  if (!inPalette(label.color)) return t("card.label");
+  return t("card.colorLabel", { color: t(`color.${label.color}`) });
 }
 
 // The label's colour and readable text on it; a colour this web app does not
@@ -38,7 +38,8 @@ export function LabelChips({
   size: keyof typeof SIZES;
   ariaLabel?: string;
 }) {
-  const shown = labels.filter((l) => worn.includes(l.id));
+  // Most tiles wear none, so the board's labels are not even looked at.
+  const shown = worn.length === 0 ? [] : labels.filter((l) => worn.includes(l.id));
   if (shown.length === 0) return null;
   return (
     <ul aria-label={ariaLabel} className="flex min-w-0 flex-wrap gap-1">
@@ -71,7 +72,8 @@ export function LabelsPanel({
   onEdit: (labelId: number | null) => void;
 }) {
   const [query, setQuery] = useState("");
-  const found = labels.filter((l) => l.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const q = query.trim().toLowerCase();
+  const found = labels.filter((l) => named(l).toLowerCase().includes(q));
   return (
     <>
       <input
@@ -104,7 +106,7 @@ export function LabelsPanel({
                 type="button"
                 aria-label={t("card.editLabelNamed", { name: named(label) })}
                 onClick={() => onEdit(label.id)}
-                className="grid size-7 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken"
+                className="grid size-8 shrink-0 place-items-center rounded-[8px] hover:bg-sunken"
               >
                 <Icon name="pencil" className="size-4" />
               </button>
