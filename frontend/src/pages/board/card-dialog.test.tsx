@@ -490,3 +490,213 @@ describe("card dialog", () => {
     expect(within(other).getByText("No description.")).toBeVisible();
   });
 });
+
+describe("card menu, dates and cover", () => {
+  const local = (at: string) => new Date(at).toISOString();
+  const menu = async () => {
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Card menu" }));
+    return { dialog, panel: await screen.findByRole("dialog", { name: "Card menu" }) };
+  };
+  const datesFromMenu = async () => {
+    const { dialog, panel } = await menu();
+    fireEvent.click(within(panel).getByRole("button", { name: "Dates" }));
+    return { dialog, panel: await screen.findByRole("dialog", { name: "Dates" }) };
+  };
+  const coverFromMenu = async () => {
+    const { dialog, panel } = await menu();
+    fireEvent.click(within(panel).getByRole("button", { name: "Cover" }));
+    return { dialog, panel: await screen.findByRole("dialog", { name: "Cover" }) };
+  };
+  const coverOf = (el: HTMLElement) =>
+    el.querySelector("[data-cover]")?.getAttribute("data-cover") ?? undefined;
+  const changed = (body: unknown) => ({
+    status: 200,
+    body: detail(body as Record<string, unknown>),
+  });
+
+  it("the card menu offers dates and a cover to a member", async () => {
+    signedIn();
+    show();
+
+    const { panel } = await menu();
+    expect(within(panel).getByText("Add to card")).toBeVisible();
+    expect(within(panel).getByRole("button", { name: "Dates" })).toBeVisible();
+    expect(within(panel).getByRole("button", { name: "Cover" })).toBeVisible();
+  });
+
+  it("a member sets a due date and time and the card shows it", async () => {
+    const calls = signedIn({ [`PATCH ${C}`]: changed });
+    show();
+
+    const { dialog, panel } = await datesFromMenu();
+    fireEvent.change(within(panel).getByLabelText("Due date"), {
+      target: { value: "2026-12-05" },
+    });
+    fireEvent.change(within(panel).getByLabelText("Due time"), { target: { value: "15:30" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(writes(calls).map((c) => c.body)).toEqual([{ due_at: local("2026-12-05T15:30:00") }]),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Dates" })).toBeNull());
+    const dates = within(dialog).getByRole("group", { name: "Dates" });
+    expect(within(dates).getByRole("button", { name: /Dec 5, 3:30 PM/ })).toBeVisible();
+  });
+
+  it("the dates popup asks only for a due date and time, never for a reminder", async () => {
+    signedIn();
+    show();
+
+    const { panel } = await datesFromMenu();
+    expect(within(panel).getByLabelText("Due date")).toHaveValue("");
+    expect(within(panel).getByLabelText("Due time")).toHaveValue("12:00");
+    expect(within(panel).getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(within(panel).queryByText(/remind/i)).toBeNull();
+    expect(within(panel).queryByRole("combobox")).toBeNull();
+  });
+
+  it("the date button opens the popup with the saved due date", async () => {
+    signedIn({
+      [`GET ${C}`]: { status: 200, body: detail({ due_at: local("2026-12-05T08:05:00") }) },
+    });
+    show();
+
+    const dialog = await open();
+    const dates = within(dialog).getByRole("group", { name: "Dates" });
+    fireEvent.click(within(dates).getByRole("button", { name: /Dec 5, 8:05 AM/ }));
+    const panel = await screen.findByRole("dialog", { name: "Dates" });
+    expect(within(panel).getByLabelText("Due date")).toHaveValue("2026-12-05");
+    expect(within(panel).getByLabelText("Due time")).toHaveValue("08:05");
+  });
+
+  it("remove takes the due date off and leaves done as it was", async () => {
+    const done = "2026-12-01T09:00:00.000Z";
+    const calls = signedIn({
+      [`GET ${C}`]: {
+        status: 200,
+        body: detail({ due_at: local("2026-12-05T08:05:00"), done_at: done }),
+      },
+      [`PATCH ${C}`]: { status: 200, body: detail({ due_at: null, done_at: done }) },
+    });
+    show();
+
+    const { dialog, panel } = await datesFromMenu();
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(writes(calls).map((c) => c.body)).toEqual([{ due_at: null }]));
+    await waitFor(() => expect(within(dialog).queryByRole("group", { name: "Dates" })).toBeNull());
+    expect(within(dialog).getByRole("checkbox", { name: "Mark complete" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
+  it("a due date in the past says overdue, and complete once the card is done", async () => {
+    const past = local("2020-01-10T09:00:00");
+    signedIn({
+      [`GET ${C}`]: { status: 200, body: detail({ due_at: past }) },
+      [`PATCH ${C}`]: {
+        status: 200,
+        body: detail({ due_at: past, done_at: "2026-12-02T09:00:00.000Z" }),
+      },
+    });
+    show();
+
+    const dialog = await open();
+    const dates = within(dialog).getByRole("group", { name: "Dates" });
+    expect(within(dates).getByText("Overdue")).toBeVisible();
+    fireEvent.click(within(dates).getByRole("checkbox", { name: "Mark complete" }));
+    expect(await within(dates).findByText("Complete")).toBeVisible();
+    expect(within(dates).queryByText("Overdue")).toBeNull();
+  });
+
+  it("a refused due date says why and keeps the popup open", async () => {
+    signedIn({ [`PATCH ${C}`]: { status: 409, body: apiError("BOARD_CLOSED") } });
+    show();
+
+    const { dialog, panel } = await datesFromMenu();
+    fireEvent.change(within(panel).getByLabelText("Due date"), {
+      target: { value: "2026-12-05" },
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This board is closed. Reopen it to make changes.",
+    );
+    expect(screen.getByRole("dialog", { name: "Dates" })).toBeVisible();
+  });
+
+  it("a member picks a cover colour and removes it, and the tile follows", async () => {
+    const calls = signedIn({ [`PATCH ${C}`]: changed });
+    show();
+
+    const { dialog, panel } = await coverFromMenu();
+    fireEvent.click(within(panel).getByRole("button", { name: "Teal" }));
+
+    await waitFor(() =>
+      expect(within(panel).getByRole("button", { name: "Teal" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(coverOf(dialog)).toBe("teal");
+    const todo = screen.getByRole("region", { name: "To do" });
+    expect(coverOf(within(todo).getByRole("article", { name: "Write the brief" }))).toBe("teal");
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove cover" }));
+    await waitFor(() => expect(coverOf(dialog)).toBeUndefined());
+    expect(writes(calls).map((c) => c.body)).toEqual([
+      { cover_color: "teal" },
+      { cover_color: null },
+    ]);
+  });
+
+  it("the cover button on the cover opens the cover popup", async () => {
+    signedIn({ [`GET ${C}`]: { status: 200, body: detail({ cover_color: "amber" }) } });
+    show();
+
+    const dialog = await open();
+    expect(coverOf(dialog)).toBe("amber");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cover" }));
+    const panel = await screen.findByRole("dialog", { name: "Cover" });
+    expect(within(panel).getByRole("button", { name: "Amber" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("escape closes the open popup and leaves the card open", async () => {
+    signedIn();
+    show();
+
+    const { panel } = await datesFromMenu();
+    fireEvent.keyDown(within(panel).getByLabelText("Due date"), { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "Dates" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Write the brief" })).toBeVisible();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Write the brief" })).toBeNull();
+  });
+
+  it("an observer sees the dates and the cover but no card menu and nothing to change", async () => {
+    signedIn(
+      {
+        [`GET ${C}`]: {
+          status: 200,
+          body: detail({ due_at: local("2026-12-05T08:05:00"), cover_color: "teal" }),
+        },
+      },
+      "observer",
+    );
+    show();
+
+    const dialog = await open();
+    expect(within(dialog).queryByRole("button", { name: "Card menu" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Cover" })).toBeNull();
+    expect(coverOf(dialog)).toBe("teal");
+    const dates = within(dialog).getByRole("group", { name: "Dates" });
+    expect(within(dates).getByRole("button", { name: /Dec 5, 8:05 AM/ })).toBeDisabled();
+    expect(within(dates).getByRole("checkbox", { name: "Mark complete" })).toBeDisabled();
+  });
+});

@@ -17,6 +17,10 @@
   --color-warning: var(--tz-warning);
   --color-warn: var(--tz-warn);
   --color-warn-bg: var(--tz-warn-bg);
+  --color-ok: var(--tz-ok);
+  --color-ok-bg: var(--tz-ok-bg);
+  --color-bad: var(--tz-bad);
+  --color-bad-bg: var(--tz-bad-bg);
   --color-success: var(--tz-success);
   --radius-sm: var(--tz-radius-sm);
   --radius-md: var(--tz-radius-md);
@@ -42,6 +46,10 @@ body {
   --tz-glow: #e9e9fc; /* prototype --accent-soft */
   --tz-warn: #9a6212;
   --tz-warn-bg: #fbefd5;
+  --tz-ok: #1c7c54;
+  --tz-ok-bg: #ddf3e8;
+  --tz-bad: #b8344a;
+  --tz-bad-bg: #fbe3e7;
   --tz-shadow: 0 8px 30px rgba(27, 27, 47, 0.12);
   /* avatar tones (prototype --c0..c4) */
   --tz-c0-bg: #e1e2fb;
@@ -61,6 +69,10 @@ body {
     --tz-glow: #25264a;
     --tz-warn: #e8b45c;
     --tz-warn-bg: #3a2d12;
+    --tz-ok: #5dd3a0;
+    --tz-ok-bg: #163428;
+    --tz-bad: #f08196;
+    --tz-bad-bg: #3e1d26;
     --tz-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
     --tz-c0-bg: #2a2b5e;
     --tz-c0-fg: #b9bbfa;
@@ -79,6 +91,10 @@ body {
   --tz-glow: #25264a;
   --tz-warn: #e8b45c;
   --tz-warn-bg: #3a2d12;
+  --tz-ok: #5dd3a0;
+  --tz-ok-bg: #163428;
+  --tz-bad: #f08196;
+  --tz-bad-bg: #3e1d26;
   --tz-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
   --tz-c0-bg: #2a2b5e;
   --tz-c0-fg: #b9bbfa;
@@ -155,6 +171,32 @@ body {
 }
 .board-bg-ocean {
   background: #1e6fb8;
+}
+
+/* Card covers (prototype LCOL), by the keys in shared/lib/palette.ts. */
+.swatch-indigo {
+  background: #4b4fd8;
+}
+.swatch-teal {
+  background: #0f8f7e;
+}
+.swatch-pink {
+  background: #d6456b;
+}
+.swatch-red {
+  background: #d33f3f;
+}
+.swatch-amber {
+  background: #e0a020;
+}
+.swatch-slate {
+  background: #5e6a85;
+}
+.swatch-green {
+  background: #3e9b4f;
+}
+.swatch-orange {
+  background: #e2762b;
 }
 
 /* A card description, shown and edited (prototype .desc and .rte-ed). */

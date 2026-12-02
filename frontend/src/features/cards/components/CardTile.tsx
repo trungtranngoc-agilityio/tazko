@@ -1,7 +1,8 @@
 import type { DragEvent } from "react";
+import { inPalette } from "@/shared/lib/palette";
 import type { Card } from "../api";
 
-/** A card on its list (prototype .cd): the title for now; cover, labels,
+/** A card on its list (prototype .cd): its cover colour and title; labels,
  * people and dates join it with the card dialog, which the title opens.
  * `draggable` is left out where nobody may move cards, and false while
  * another move is saved. */
@@ -29,6 +30,12 @@ export function CardTile({
       onDragEnd={draggable !== undefined ? onDragEnd : undefined}
       className={`shrink-0 rounded-[9px] border border-transparent bg-surface text-[0.9rem] leading-snug [overflow-wrap:anywhere] shadow-[var(--tz-list-shadow)] hover:border-line ${lifted ? "opacity-40" : ""}`}
     >
+      {inPalette(card.cover_color) && (
+        <div
+          data-cover={card.cover_color}
+          className={`swatch-${card.cover_color} h-[34px] rounded-t-[8px]`}
+        />
+      )}
       {/* Not a <button>: some browsers start no drag from a button. */}
       <div
         role="button"
