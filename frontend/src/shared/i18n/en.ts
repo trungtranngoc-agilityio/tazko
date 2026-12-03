@@ -119,6 +119,8 @@ export const en = {
   "home.noCompany": "You are not in a company yet",
   "home.noCompanyHelp":
     "Ask the owner of your company to invite this Google account. When they do, sign in again.",
+  "home.noCompanySuperAdmin":
+    "As a super admin, you can create a company in the admin console and invite its first owner.",
   "company.switch": "Switch company",
   "company.suspended": "Suspended",
   "company.isSuspended":

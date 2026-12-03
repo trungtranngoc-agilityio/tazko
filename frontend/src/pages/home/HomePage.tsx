@@ -1,10 +1,13 @@
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
+import { useMe } from "@/features/auth";
 import { myCompanies } from "@/features/orgs";
 import { errorText, t } from "@/shared/i18n";
 import { useAsync } from "@/shared/lib/useAsync";
+import { Icon } from "@/shared/ui/Icon";
 
 // "/": open the person's first active company, or say they are in none yet.
 export function HomePage() {
+  const me = useMe();
   const [companies] = useAsync(myCompanies, "companies");
 
   if (companies.kind === "loading") {
@@ -20,7 +23,19 @@ export function HomePage() {
   return (
     <div className="mx-auto mt-16 max-w-md text-center">
       <h1 className="text-lg font-semibold">{t("home.noCompany")}</h1>
-      <p className="mt-2 text-sm text-muted">{t("home.noCompanyHelp")}</p>
+      <p className="mt-2 text-sm text-muted">
+        {t(me.is_super_admin ? "home.noCompanySuperAdmin" : "home.noCompanyHelp")}
+      </p>
+      {/* A super admin in no company still needs a way to the console, where companies are made. */}
+      {me.is_super_admin && (
+        <Link
+          to="/admin"
+          className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-semibold text-white"
+        >
+          <Icon name="shield" className="size-4" />
+          {t("nav.admin")}
+        </Link>
+      )}
     </div>
   );
 }

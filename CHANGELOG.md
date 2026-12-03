@@ -51,6 +51,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 - On an email domain someone has signed in with as a Google Workspace, a personal Google account cannot claim an address of that domain (D26).
 
 ### Changed
+- A super admin who is in no company yet sees a link to the admin console on the home page, where they can create the first company.
 - Sidebars and buttons show the prototype's icons, and avatars take one of five colours from the name, as in the prototype.
 - The soft accent colour (selected sidebar item, Workspace badges) follows the prototype in light and dark; in dark mode it was a pale block with hard-to-read text (D33).
 - Every write (POST, PUT, PATCH, DELETE) from an origin other than `TAZKO_WEB_ORIGIN`, or with no Origin, answers 403 `FORBIDDEN`.

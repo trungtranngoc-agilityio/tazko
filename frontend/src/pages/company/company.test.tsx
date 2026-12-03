@@ -97,6 +97,22 @@ describe("home", () => {
     show("/");
 
     expect(await screen.findByText("You are not in a company yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Admin console" })).not.toBeInTheDocument();
+  });
+
+  it("offers a super admin in no company the admin console, where companies are made", async () => {
+    fakeApi({
+      ...SIGNED_IN,
+      "GET /api/me": { status: 200, body: { ...ANA, is_super_admin: true } },
+      "GET /api/orgs": { status: 200, body: [] },
+    });
+
+    show("/");
+
+    const link = await screen.findByRole("link", { name: "Admin console" });
+    expect(link).toHaveAttribute("href", "/admin");
+    expect(screen.getByText(/create a company in the admin console/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ask the owner of your company/)).not.toBeInTheDocument();
   });
 });
 
