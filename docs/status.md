@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-03 · `dev` at c10f58c (#97) · M2-05 part 1 on `feature/archived-items-api`, not pushed
+Updated 2026-12-03 · `dev` at c10f58c (#97) · open PR #98 (M2-05 part 1)
 
 ## Now
 
@@ -23,12 +23,12 @@ M2 · Core boards (release 0.2.0):
   - Part 6a, checklists (D59): merged (#96).
   - Part 6b, comments (D60): merged (#97). Every part is merged, so M2-04 is ticked in M2.md.
 - M2-05 events, activity and archived items, in four parts (M2.md, "M2-05 parts", D61): 1 archived items API, 2 activity API (with the "every change writes one event" test), 3 Archived items screen with a confirmed "Delete forever" (deviation #4), 4 Activity screens.
-  - Part 1, archived items API: committed on `feature/archived-items-api`, not pushed. `GET .../archived-cards` and `.../archived-lists` (newest archived first, `before` cursor `<archived_at>~<id>`, `total`); `DELETE .../cards/{id}` for an archived card only (409 `CARD_NOT_ARCHIVED`), one `card.deleted` event without the title. Tests `backend/tests/integration/test_archived.py` (11). No migration, no frontend change. scripts/ci.sh green (backend 875 passed, 31 skipped, 97.27%).
+  - Part 1, archived items API: PR #98 from `feature/archived-items-api` into `dev`, open (part of #28). `GET .../archived-cards` and `.../archived-lists` (newest archived first, `before` cursor `<archived_at>~<id>`, `total`); `DELETE .../cards/{id}` for an archived card only (409 `CARD_NOT_ARCHIVED`), one `card.deleted` event without the title. Tests `backend/tests/integration/test_archived.py` (11). No migration, no frontend change. scripts/ci.sh green (backend 875 passed, 31 skipped, 97.27%).
   - Reviewer agent (M2, base `origin/dev`): no block. Fixed in the same commit: the paging test now ends a page between two cards archived at the same moment; archived lists get an order and paging test; no empty last page (one row read past the page); the delete test checks labels and people go too, and the card in an archived list is gone. Question answered: archived cards carry `list_archived` for the part 3 screen. Won't fix now, recorded in D61: no index on `archived_at` (would need a migration; the board read already walks its cards). Open for the owner: M2-04 ticked while M2-03 is not. Security agent not run: no change in `shared/api`, auth, `core/` or WebSocket.
 
 ## Next
 
-1. Owner: say whether to push part 1 and open its PR. Say whether D59 to D61 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft; the M2-05 parts and what Delete forever allows). Answer Q-M2-1 in M2.md, and whether D56 to D58 stand. Delete the merged branches (`feature/card-comments`, `feature/card-checklists` and those of #92 to #95), `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
+1. Owner: review and merge #98. Say whether D59 to D61 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft; the M2-05 parts and what Delete forever allows). Answer Q-M2-1 in M2.md, and whether D56 to D58 stand. Delete the merged branches (`feature/card-comments`, `feature/card-checklists` and those of #92 to #95), `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
 2. Next agent task: M2-05 part 2, the activity API.
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
 4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`.
