@@ -98,6 +98,18 @@ def require_readable_card(conn: sqlite3.Connection, at: Where, card_id: int) -> 
     return _card(conn, at.board_id, card_id)
 
 
+def require_readable_board(conn: sqlite3.Connection, at: Where) -> None:
+    """Inside the caller's transaction: may open this board."""
+    _open(conn, at)
+
+
+def require_any_card_to_change(conn: sqlite3.Connection, at: Where, card_id: int) -> Card:
+    """Inside the caller's transaction: may change cards on this open board,
+    and the card is on it, in any state. For deleting an archived card."""
+    _edit(conn, at)
+    return _card(conn, at.board_id, card_id)
+
+
 def touch_card(conn: sqlite3.Connection, card_id: int, now: str) -> None:
     """Inside the caller's transaction: a change to a card's parts is activity
     on the card, for card aging."""

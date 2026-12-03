@@ -5,11 +5,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Query, Response
 
 from tazko.core.deps import CompanyDep, CurrentUser
-from tazko.modules.cards import labels, people, service
+from tazko.modules.cards import archived, labels, people, service
 from tazko.modules.cards.schemas import (
+    ArchivedCardPage,
+    ArchivedListPage,
     CardDetailOut,
     CardIn,
     CardOut,
@@ -25,6 +27,19 @@ router = APIRouter(prefix="/api/orgs/{slug}/projects/{project_id}/boards/{board_
 
 # SQLite integers: a bigger id would crash the query instead of answering 404.
 RowId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+Limit = Annotated[int, Query(ge=1, le=200)]
+# A page's `next`: when its last row was archived, then that row's id.
+Before = Annotated[
+    str | None,
+    Query(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z~[1-9]\d{0,17}$"),
+]
+
+
+def _cursor(before: str | None) -> archived.Cursor | None:
+    if before is None:
+        return None
+    at, row_id = before.split("~")
+    return at, int(row_id)
 
 
 def _at(company: CompanyDep, user: CurrentUser, project_id: int, board_id: int) -> service.Where:
@@ -207,3 +222,44 @@ def delete_card_member(
 ) -> None:
     """Take the person off the card; not on it changes nothing."""
     people.unassign(_at(company, user, project_id, board_id), card_id, person_id)
+
+
+@router.get("/archived-cards")
+def archived_cards(
+    project_id: RowId,
+    board_id: RowId,
+    company: CompanyDep,
+    user: CurrentUser,
+    before: Before = None,
+    limit: Limit = 50,
+) -> ArchivedCardPage:
+    """Newest archived first, `limit` at a time; `next` is the `before` for the next page."""
+    page = archived.cards(
+        _at(company, user, project_id, board_id), before=_cursor(before), limit=limit
+    )
+    return ArchivedCardPage.of(page)
+
+
+@router.get("/archived-lists")
+def archived_lists(
+    project_id: RowId,
+    board_id: RowId,
+    company: CompanyDep,
+    user: CurrentUser,
+    before: Before = None,
+    limit: Limit = 50,
+) -> ArchivedListPage:
+    """As archived cards, for lists."""
+    page = archived.lists(
+        _at(company, user, project_id, board_id), before=_cursor(before), limit=limit
+    )
+    return ArchivedListPage.of(page)
+
+
+@router.delete("/cards/{card_id}", status_code=204)
+def delete_card(
+    project_id: RowId, board_id: RowId, card_id: RowId, company: CompanyDep, user: CurrentUser
+) -> None:
+    """Delete an archived card forever, with its checklists and comments; an
+    open card is refused (409 `CARD_NOT_ARCHIVED`)."""
+    archived.delete_card(_at(company, user, project_id, board_id), card_id)
