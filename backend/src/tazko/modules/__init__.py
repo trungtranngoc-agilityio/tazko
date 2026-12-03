@@ -32,4 +32,5 @@ Rules:
 | `labels`   | A board's labels: make, change, delete                       |
 | `checklists` | Checklists on a card: add, rename, reorder, delete; their items (items.py) |
 | `comments` | Comments on a card: write, read a page at a time, edit and delete your own |
+| `activity` | A board's and a card's events, newest first, with the names they point to |
 """

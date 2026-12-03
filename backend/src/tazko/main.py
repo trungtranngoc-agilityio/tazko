@@ -23,6 +23,7 @@ from tazko.core.secret import load_secret
 from tazko.db import Database
 from tazko.db.tenant import Tenants
 from tazko.modules import auth, health
+from tazko.modules.activity import router as activity_router
 from tazko.modules.admin import router as admin_router
 from tazko.modules.auth.google import GoogleProvider
 from tazko.modules.boards import router as boards_router
@@ -106,4 +107,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(labels_router.router)  # .../boards/{id}/labels
     app.include_router(comments_router.router)  # .../cards/{id}/comments, .../comments/{id}
     app.include_router(checklists_router.router)  # .../cards/{id}/checklists, .../checklist-items
+    app.include_router(activity_router.router)  # .../boards/{id}/activity, .../cards/{id}/activity
     return app
