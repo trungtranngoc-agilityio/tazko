@@ -26,6 +26,8 @@ M2 · Core boards (release 0.2.0):
   - Part 1, archived items API: PR #98 from `feature/archived-items-api` into `dev`, open (part of #28). `GET .../archived-cards` and `.../archived-lists` (newest archived first, `before` cursor `<archived_at>~<id>`, `total`); `DELETE .../cards/{id}` for an archived card only (409 `CARD_NOT_ARCHIVED`), one `card.deleted` event without the title. Tests `backend/tests/integration/test_archived.py` (11). No migration, no frontend change. scripts/ci.sh green (backend 875 passed, 31 skipped, 97.27%).
   - Reviewer agent (M2, base `origin/dev`): no block. Fixed in the same commit: the paging test now ends a page between two cards archived at the same moment; archived lists get an order and paging test; no empty last page (one row read past the page); the delete test checks labels and people go too, and the card in an archived list is gone. Question answered: archived cards carry `list_archived` for the part 3 screen. Won't fix now, recorded in D61: no index on `archived_at` (would need a migration; the board read already walks its cards). Open for the owner: M2-04 ticked while M2-03 is not. Security agent not run: no change in `shared/api`, auth, `core/` or WebSocket.
 
+Outside the milestones: `fix/admin-console-link-without-company` (D62), local commit, not pushed. A super admin in no company gets an Admin console link on the home page. `docs/readme-features-and-local-run` (README rewrite, another port), local commits, not pushed.
+
 ## Next
 
 1. Owner: review and merge #98. Say whether D59 to D61 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft; the M2-05 parts and what Delete forever allows). Answer Q-M2-1 in M2.md, and whether D56 to D58 stand. Delete the merged branches (`feature/card-comments`, `feature/card-checklists` and those of #92 to #95), `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
@@ -36,7 +38,7 @@ M2 · Core boards (release 0.2.0):
 ## Waiting on the owner
 
 - Q2 (M1.md): list a suspended company in the switcher, greyed. Built that way (D30); still proposed.
-- D23, D25, D27 to D33, D36 to D46 and D48 to D61 are proposed, not decided.
+- D23, D25, D27 to D33, D36 to D46 and D48 to D62 are proposed, not decided.
 - Claude setup: turn off the plugins and connectors this project does not use (list in the Claude setup PR).
 - Real design tokens: design/tokens.css is still the placeholder, so colours and font differ from the prototype (M1.md, Visual check).
 
