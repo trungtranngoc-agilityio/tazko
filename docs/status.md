@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-03 · `dev` at 031f2bd (#100) · M2-05 part 2a on `feature/activity-api`, local commit, not pushed
+Updated 2026-12-03 · `dev` at 7e49483 (#101) · M2-05 part 2b on `feature/every-change-writes-one-event`, local commit, not pushed
 
 ## Now
 
@@ -25,21 +25,22 @@ M2 · Core boards (release 0.2.0):
 - M2-05 events, activity and archived items, in four parts (M2.md, "M2-05 parts", D61): 1 archived items API, 2 activity API (with the "every change writes one event" test), 3 Archived items screen with a confirmed "Delete forever" (deviation #4), 4 Activity screens.
   - Part 1, archived items API (D61): merged (#98).
   - Part 2 split into 2a (activity API) and 2b (the every-change-writes-one-event test) (D63).
-  - Part 2a, activity API: `feature/activity-api`, local commit, not pushed. New `activity` module: `GET .../boards/{id}/activity` and `.../cards/{id}/activity`, newest first, integer `before` cursor, each entry with actor, card, list, to_list, label, person and fields read by id now; no written text; starring left out. Tests: `test_activity.py`.
+  - Part 2a, activity API (D63): merged (#101). Waiting on the owner: agree to defer the card-activity index; confirm a deleted label is named as it was.
+  - Part 2b, every change writes one event (D64): `feature/every-change-writes-one-event`, local commit, not pushed. `test_events.py` reads every write route on a board from the app and runs one change each: exactly one event, on that board. No route needed a fix.
 
 Outside the milestones: the README rewrite (#100) and the Admin console link for a super admin in no company (#99, D62) are merged.
 
 ## Next
 
-1. Owner: say whether D59 to D63 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft; the M2-05 parts and what Delete forever allows; the Admin console link; what activity shows). Answer Q-M2-1 in M2.md.
-2. Next agent task: M2-05 part 2b, the test that every board change writes one event; then part 3, the Archived items screen.
+1. Owner: say whether D59 to D64 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft; the M2-05 parts and what Delete forever allows; the Admin console link; what activity shows; how every change writing one event is proven). Answer Q-M2-1 in M2.md.
+2. Next agent task: M2-05 part 3, the Archived items screen with a confirmed "Delete forever" (deviation #4, e2e `archive_purge.spec.ts`).
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
 4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`.
 
 ## Waiting on the owner
 
 - Q2 (M1.md): list a suspended company in the switcher, greyed. Built that way (D30); still proposed.
-- D23, D25, D27 to D33, D36 to D46 and D48 to D63 are proposed, not decided.
+- D23, D25, D27 to D33, D36 to D46 and D48 to D64 are proposed, not decided.
 - Claude setup: turn off the plugins and connectors this project does not use (list in the Claude setup PR).
 - Real design tokens: design/tokens.css is still the placeholder, so colours and font differ from the prototype (M1.md, Visual check).
 
