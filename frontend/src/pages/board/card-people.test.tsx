@@ -199,7 +199,7 @@ describe("people on a card", () => {
       .getAllByRole("button")
       .map((b) => b.textContent)
       .filter(Boolean);
-    expect(items).toEqual(["Members", "Labels", "Dates", "Cover"]);
+    expect(items).toEqual(["Members", "Labels", "Checklist", "Dates", "Cover"]);
     fireEvent.click(within(menu).getByRole("button", { name: "Members" }));
     const panel = await screen.findByRole("dialog", { name: "Members" });
     expect(within(panel).getByRole("button", { name: "Ana Tran" })).toHaveAttribute(

@@ -2,7 +2,8 @@ import { api } from "@/shared/api";
 
 /** What a card tile shows. `rank` sorts the cards of a list as plain text;
  * `label_ids` are labels of its board and `member_ids` the people on it,
- * smallest id first. */
+ * smallest id first; `checklist_items` counts the items of all its
+ * checklists and `checklist_done` the ticked ones. */
 export interface Card {
   id: number;
   list_id: number;
@@ -16,6 +17,8 @@ export interface Card {
   archived_at: string | null;
   label_ids: number[];
   member_ids: number[];
+  checklist_items: number;
+  checklist_done: number;
 }
 
 /** A label of the board; the name may be empty, a colour only. */
@@ -49,6 +52,26 @@ export interface CardChange {
   done?: boolean;
   due_at?: string | null;
   cover_color?: string | null;
+}
+
+/** One line of a checklist; `done_at` is set while it is ticked. */
+export interface ChecklistItem {
+  id: number;
+  checklist_id: number;
+  text: string;
+  rank: string;
+  done_at: string | null;
+  created_at: string;
+}
+
+/** A checklist of a card with its items in order. */
+export interface Checklist {
+  id: number;
+  card_id: number;
+  title: string;
+  rank: string;
+  created_at: string;
+  items: ChecklistItem[];
 }
 
 /** A list with its open cards in order. */
@@ -208,4 +231,77 @@ export function assign(
   return api<void>(`${at(slug, board)}/cards/${cardId}/members/${personId}`, {
     method: on ? "PUT" : "DELETE",
   });
+}
+
+/** A card's checklists in order, each with its items in order. */
+export function cardChecklists(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+): Promise<Checklist[]> {
+  return api<Checklist[]>(`${at(slug, board)}/cards/${cardId}/checklists`);
+}
+
+/** A new checklist, last on the card. */
+export function createChecklist(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  title: string,
+): Promise<Checklist> {
+  return api<Checklist>(`${at(slug, board)}/cards/${cardId}/checklists`, json("POST", { title }));
+}
+
+export function renameChecklist(
+  slug: string,
+  board: BoardRef,
+  checklistId: number,
+  title: string,
+): Promise<Checklist> {
+  return api<Checklist>(`${at(slug, board)}/checklists/${checklistId}`, json("PATCH", { title }));
+}
+
+/** Put a checklist right after the checklist `afterId` of its card, or first when null. */
+export function moveChecklist(
+  slug: string,
+  board: BoardRef,
+  checklistId: number,
+  afterId: number | null,
+): Promise<Checklist> {
+  return api<Checklist>(
+    `${at(slug, board)}/checklists/${checklistId}/position`,
+    json("PUT", { after_id: afterId }),
+  );
+}
+
+/** Delete a checklist with its items. */
+export function deleteChecklist(slug: string, board: BoardRef, checklistId: number): Promise<void> {
+  return api<void>(`${at(slug, board)}/checklists/${checklistId}`, { method: "DELETE" });
+}
+
+/** A new item, last on its checklist. */
+export function addItem(
+  slug: string,
+  board: BoardRef,
+  checklistId: number,
+  text: string,
+): Promise<ChecklistItem> {
+  return api<ChecklistItem>(
+    `${at(slug, board)}/checklists/${checklistId}/items`,
+    json("POST", { text }),
+  );
+}
+
+/** Change an item's text, or tick or untick it. */
+export function updateItem(
+  slug: string,
+  board: BoardRef,
+  itemId: number,
+  change: { text?: string; done?: boolean },
+): Promise<ChecklistItem> {
+  return api<ChecklistItem>(`${at(slug, board)}/checklist-items/${itemId}`, json("PATCH", change));
+}
+
+export function deleteItem(slug: string, board: BoardRef, itemId: number): Promise<void> {
+  return api<void>(`${at(slug, board)}/checklist-items/${itemId}`, { method: "DELETE" });
 }

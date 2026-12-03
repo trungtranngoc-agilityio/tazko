@@ -90,6 +90,7 @@ export function signedIn(routes: Routes = {}, role = "member"): Call[] {
     [`GET ${B}/labels`]: { status: 200, body: [] },
     [`GET ${B}/people`]: { status: 200, body: [] },
     [`GET ${C}`]: { status: 200, body: detail() },
+    [`GET ${C}/checklists`]: { status: 200, body: [] },
     ...routes,
   });
 }

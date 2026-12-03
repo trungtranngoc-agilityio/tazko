@@ -5,17 +5,20 @@ import { Popover } from "@/shared/ui/Popover";
 import type { CardChange, CardDetail } from "../api";
 import type { LabelActions } from "../labelActions";
 import type { MemberActions } from "../memberActions";
+import type { ChecklistActions } from "../useChecklists";
 import { CardMenu, CoverPanel, DatesPanel } from "./CardPanels";
+import { ChecklistPanel } from "./Checklists";
 import { LabelEditor, LabelsPanel } from "./Labels";
 import { MembersPanel } from "./Members";
 
 /** Which popup of the card dialog is open; `label` makes or edits one label. */
-export type Panel = "menu" | "members" | "labels" | "label" | "dates" | "cover";
+export type Panel = "menu" | "members" | "labels" | "label" | "checklist" | "dates" | "cover";
 
 const TITLES = {
   menu: "card.menu",
   members: "card.members",
   labels: "card.labels",
+  checklist: "card.addChecklist",
   dates: "card.dates",
   cover: "card.cover",
 } as const;
@@ -37,6 +40,7 @@ export function useCardPanels(
   save: (change: CardChange) => Promise<boolean>,
   labels: LabelActions,
   members: MemberActions,
+  checklists: ChecklistActions,
 ) {
   const [panel, setPanel] = useState<Open | null>(null);
   const cover = inPalette(card.cover_color) ? card.cover_color : null;
@@ -91,6 +95,15 @@ export function useCardPanels(
             onDelete={editing ? () => void labels.remove(editing.id).then(backToLabels) : null}
           />
         );
+      case "checklist":
+        return (
+          <ChecklistPanel
+            saving={saving}
+            onAdd={(title) =>
+              void checklists.add(title).then((saved) => saved && after("checklist", () => null))
+            }
+          />
+        );
       case "dates":
         return (
           <DatesPanel
@@ -110,7 +123,12 @@ export function useCardPanels(
           />
         );
       default:
-        return <CardMenu onPick={(kind) => setPanel({ kind, at: where })} />;
+        return (
+          <CardMenu
+            checklists={checklists.loaded.kind === "ready"}
+            onPick={(kind) => setPanel({ kind, at: where })}
+          />
+        );
     }
   };
   const popup = ({ at: where, side }: Anchor) =>

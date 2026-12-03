@@ -11,8 +11,15 @@ const primary = `${button} border-accent bg-accent text-white hover:opacity-90`;
 const plain = `${button} border-line bg-surface hover:bg-accent-soft`;
 const caps = "text-[0.72rem] font-semibold tracking-[0.06em] text-muted uppercase";
 
-/** The Card menu (prototype pCmenu): only what the app can do so far. */
-export function CardMenu({ onPick }: { onPick: (panel: Panel) => void }) {
+/** The Card menu (prototype pCmenu): only what the app can do so far. Checklist
+ * waits until the card's checklists are read, so a new one is added to them. */
+export function CardMenu({
+  checklists,
+  onPick,
+}: {
+  checklists: boolean;
+  onPick: (panel: Panel) => void;
+}) {
   const item = (panel: Panel, icon: IconName, label: string) => (
     <button
       type="button"
@@ -29,6 +36,7 @@ export function CardMenu({ onPick }: { onPick: (panel: Panel) => void }) {
       <p className={`${caps} px-2.5 pt-0.5 pb-1`}>{t("card.addToCard")}</p>
       {item("members", "user", t("card.members"))}
       {item("labels", "tag", t("card.labels"))}
+      {checklists && item("checklist", "checksq", t("card.checklist"))}
       {item("dates", "clock", t("card.dates"))}
       {item("cover", "image", t("card.cover"))}
     </>

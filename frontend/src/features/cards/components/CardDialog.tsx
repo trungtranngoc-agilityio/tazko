@@ -17,7 +17,9 @@ import {
 } from "../api";
 import { labelActions } from "../labelActions";
 import { memberActions } from "../memberActions";
+import { useChecklists } from "../useChecklists";
 import { DoneBox, DueButton, Fact } from "./CardFacts";
+import { Checklists } from "./Checklists";
 import { LabelChips } from "./Labels";
 import { MemberFaces } from "./Members";
 import { useCardPanels } from "./useCardPanels";
@@ -186,7 +188,9 @@ function Details({
   const labelling = labelActions({ slug, board, card, labels, setLabels: onLabels, attempt, show });
   const assigning = memberActions({ slug, board, card, people, attempt, show });
 
-  const panels = useCardPanels(card, saving, save, labelling, assigning);
+  const checklists = useChecklists({ slug, board, card, attempt, show });
+
+  const panels = useCardPanels(card, saving, save, labelling, assigning, checklists);
   const done = card.done_at !== null;
   const cover = inPalette(card.cover_color) ? card.cover_color : null;
   const list = listName(card.list_id);
@@ -279,6 +283,8 @@ function Details({
             saving={saving}
             onSave={(description) => save({ description })}
           />
+          <Checklists checklists={checklists} changes={changes} saving={saving} />
+          {changes && checklists.loaded.kind === "ready" && <AddChecklistButton panels={panels} />}
         </div>
         <aside
           aria-label={t("card.comments")}
@@ -376,6 +382,25 @@ function AddButton({
         <Icon name="plus" className="size-4" />
       </button>
       {panels.popup({ at: panel, side: "left" })}
+    </div>
+  );
+}
+
+/** Under the checklists (prototype .ckadd): opens the Add checklist popup. */
+function AddChecklistButton({ panels }: { panels: Panels }) {
+  return (
+    <div className="relative mb-[18px] inline-block">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={panels.isOpen("checklist")}
+        onClick={() => panels.open("checklist")}
+        className="inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-line bg-surface px-2.5 text-[0.82rem] font-semibold hover:bg-accent-soft"
+      >
+        <Icon name="plus" className="size-4" />
+        {t("card.addChecklist")}
+      </button>
+      {panels.popup({ at: "checklist", side: "left" })}
     </div>
   );
 }
