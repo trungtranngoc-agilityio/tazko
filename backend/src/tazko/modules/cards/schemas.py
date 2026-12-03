@@ -16,7 +16,7 @@ from pydantic import (
 
 from tazko.core.clock import iso
 from tazko.core.fields import ColorKey, Id, Name
-from tazko.modules.cards import service
+from tazko.modules.cards import archived, service
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=512)]
 # HTML from the description editor; the service cleans it and checks the length again.
@@ -201,4 +201,79 @@ class ListOut(BaseModel):
             created_at=lst.created_at,
             archived_at=lst.archived_at,
             cards=[CardOut.of(card) for card in found.cards],
+        )
+
+
+# --- archived items -----------------------------------------------------------------------
+
+
+def cursor_text(cursor: tuple[str, int] | None) -> str | None:
+    """A page's `next`: when the last row was archived and its id, as `<time>~<id>`."""
+    return None if cursor is None else f"{cursor[0]}~{cursor[1]}"
+
+
+class ArchivedCardOut(BaseModel):
+    """An archived card with the list it goes back to when restored;
+    `list_archived` says that list must be restored first."""
+
+    id: int
+    title: str
+    list_id: int
+    list_name: str
+    list_archived: bool
+    archived_at: str
+
+
+class ArchivedCardPage(BaseModel):
+    """Newest archived first; `next` is the `before` for the next page, and
+    `total` counts every archived card of the board."""
+
+    items: list[ArchivedCardOut]
+    next: str | None
+    total: int
+
+    @classmethod
+    def of(cls, page: archived.Page[archived.ArchivedCard]) -> ArchivedCardPage:
+        return cls(
+            items=[
+                ArchivedCardOut(
+                    id=c.id,
+                    title=c.title,
+                    list_id=c.list_id,
+                    list_name=c.list_name,
+                    list_archived=c.list_archived,
+                    archived_at=c.archived_at,
+                )
+                for c in page.items
+            ],
+            next=cursor_text(page.next),
+            total=page.total,
+        )
+
+
+class ArchivedListOut(BaseModel):
+    """An archived list; `cards` counts the open cards it hides."""
+
+    id: int
+    name: str
+    cards: int
+    archived_at: str
+
+
+class ArchivedListPage(BaseModel):
+    """As ArchivedCardPage, for lists."""
+
+    items: list[ArchivedListOut]
+    next: str | None
+    total: int
+
+    @classmethod
+    def of(cls, page: archived.Page[archived.ArchivedList]) -> ArchivedListPage:
+        return cls(
+            items=[
+                ArchivedListOut(id=x.id, name=x.name, cards=x.cards, archived_at=x.archived_at)
+                for x in page.items
+            ],
+            next=cursor_text(page.next),
+            total=page.total,
         )

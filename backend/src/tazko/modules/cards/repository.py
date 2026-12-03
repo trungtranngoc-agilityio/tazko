@@ -261,3 +261,83 @@ def remove_member(conn: sqlite3.Connection, card_id: int, person_id: int) -> boo
 def touch_card(conn: sqlite3.Connection, card_id: int, now: str) -> None:
     """Card aging counts a move as activity."""
     conn.execute("UPDATE cards SET updated_at = ? WHERE id = ?", (now, card_id))
+
+
+# --- archived items -----------------------------------------------------------------------
+# Newest archived first; two rows archived in the same millisecond go by id.
+# A cursor is the (archived_at, id) of the last row of the previous page.
+Cursor = tuple[str, int]
+
+
+def _after(before: Cursor | None) -> tuple[str | None, str | None, int | None]:
+    """The bound values of the cursor clause; no cursor matches every row."""
+    return (None, None, None) if before is None else (before[0], *before)
+
+
+@dataclass(frozen=True)
+class ArchivedCard:
+    id: int
+    title: str
+    list_id: int
+    list_name: str
+    list_archived: bool
+    archived_at: str
+
+
+@dataclass(frozen=True)
+class ArchivedList:
+    id: int
+    name: str
+    cards: int
+    archived_at: str
+
+
+def archived_cards(
+    conn: sqlite3.Connection, board_id: int, before: Cursor | None, limit: int
+) -> list[ArchivedCard]:
+    rows = conn.execute(
+        "SELECT c.id, c.title, c.list_id, l.name, l.archived_at IS NOT NULL, c.archived_at"
+        " FROM cards c JOIN lists l ON l.id = c.list_id"
+        " WHERE l.board_id = ? AND c.archived_at IS NOT NULL"
+        " AND (? IS NULL OR (c.archived_at, c.id) < (?, ?))"
+        " ORDER BY c.archived_at DESC, c.id DESC LIMIT ?",
+        (board_id, *_after(before), limit),
+    )
+    return [ArchivedCard(r[0], r[1], r[2], r[3], bool(r[4]), r[5]) for r in rows]
+
+
+def count_archived_cards(conn: sqlite3.Connection, board_id: int) -> int:
+    row = conn.execute(
+        "SELECT count(*) FROM cards c JOIN lists l ON l.id = c.list_id"
+        " WHERE l.board_id = ? AND c.archived_at IS NOT NULL",
+        (board_id,),
+    ).fetchone()
+    return int(row[0])
+
+
+def archived_lists(
+    conn: sqlite3.Connection, board_id: int, before: Cursor | None, limit: int
+) -> list[ArchivedList]:
+    """Each with the open cards it hides, which come back when it is restored."""
+    rows = conn.execute(
+        "SELECT l.id, l.name,"
+        " (SELECT count(*) FROM cards c WHERE c.list_id = l.id AND c.archived_at IS NULL),"
+        " l.archived_at FROM lists l"
+        " WHERE l.board_id = ? AND l.archived_at IS NOT NULL"
+        " AND (? IS NULL OR (l.archived_at, l.id) < (?, ?))"
+        " ORDER BY l.archived_at DESC, l.id DESC LIMIT ?",
+        (board_id, *_after(before), limit),
+    )
+    return [ArchivedList(r[0], r[1], r[2], r[3]) for r in rows]
+
+
+def count_archived_lists(conn: sqlite3.Connection, board_id: int) -> int:
+    row = conn.execute(
+        "SELECT count(*) FROM lists WHERE board_id = ? AND archived_at IS NOT NULL", (board_id,)
+    ).fetchone()
+    return int(row[0])
+
+
+def delete_card(conn: sqlite3.Connection, card_id: int) -> None:
+    """Its labels, people, watchers, checklists and comments go with it (foreign keys)."""
+    conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
