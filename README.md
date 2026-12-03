@@ -199,6 +199,29 @@ Do not copy production data to your machine. It holds real people's work, and it
 
 In development, the web server forwards `/api`, `/auth`, `/admin/api`, `/ws`, `/health` and `/cli` to the API, so the browser sees one origin.
 
+### Use another port
+
+The web app listens on 5173 by default. To use another port, for example 3000:
+
+1. Start the web app on that port. `--strictPort` stops it with an error if the port is taken, instead of moving to the next free one:
+
+   ```bash
+   npm --prefix frontend run dev -- --port 3000 --strictPort
+   ```
+
+2. Point the API at the new address in `.env`, then restart `tazko serve`:
+
+   ```bash
+   TAZKO_PUBLIC_URL=http://localhost:3000
+   TAZKO_WEB_ORIGIN=http://localhost:3000
+   ```
+
+   Without this, sign-in sends you back to 5173 and the API refuses every change, because it accepts changes only from `TAZKO_WEB_ORIGIN`.
+
+3. With a real Google client, add `http://localhost:3000/auth/google/callback` to its authorized redirect URIs. The stand-in Google needs nothing.
+
+The API stays on 8791. The e2e tests always use 5173 and set their own addresses, so stop your web app before `npx playwright test`.
+
 ### Local data: export, import, reset
 
 All local data is in `./data`:
