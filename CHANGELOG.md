@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- Activity of a board and of a card: `GET .../boards/{id}/activity` and `GET .../cards/{id}/activity` read the events newest first (`limit`, `before`, `{items, next}`), each with who did it and the card, lists, label, person and changed fields it names. Observers read it too; text people wrote never appears in it.
 - Archived items of a board: `GET .../archived-cards` and `GET .../archived-lists` read the archived cards (with their list, and whether it is archived too) and lists (with the open cards they hide), newest archived first (`limit`, `before`, `{items, next, total}`); `DELETE .../cards/{id}` deletes an archived card forever with its checklists and comments (409 `CARD_NOT_ARCHIVED` for an open card). Observers only read.
 - In a card, owners and members write comments in the box on top of the comments column (Save or Ctrl+Enter), and edit or delete their own; comments show newest first with their author and how long ago, older ones a page at a time. Card tiles show how many comments a card has. Observers only read.
 - In a card, owners and members add checklists from the Card menu or the button under them, add, rename, tick and delete items, and rename, reorder and delete checklists; each shows its progress, and its ticked items can be hidden. Card tiles show how many checklist items are ticked, green once all are. Observers only read.
