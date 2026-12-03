@@ -9,7 +9,7 @@ import { LabelChips } from "./Labels";
 import { MemberFaces } from "./Members";
 
 /** A card on its list (prototype .cd): its cover colour, labels, done box,
- * title, due date and people. The tile opens the card dialog; `onDone` is
+ * title, due date, checklist count and people. The tile opens the card dialog; `onDone` is
  * left out where nobody may change cards. `draggable` is left out where
  * nobody may move cards, and false while another move is saved. */
 export function CardTile({
@@ -86,12 +86,15 @@ export function CardTile({
           {card.title}
         </div>
       </div>
-      {(card.due_at !== null || hasPeople) && (
+      {(card.due_at !== null || card.checklist_items > 0 || hasPeople) && (
         <div
           onClick={onOpen}
           className="-mt-px flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1.5 px-2.5 pb-2 text-[0.76rem] text-muted"
         >
           {card.due_at !== null && <DueBadge due={card.due_at} done={done} />}
+          {card.checklist_items > 0 && (
+            <ChecklistBadge done={card.checklist_done} total={card.checklist_items} />
+          )}
           {hasPeople && (
             <div className="ml-auto">
               <MemberFaces
@@ -131,6 +134,22 @@ function DueBadge({ due, done }: { due: string; done: boolean }) {
           ? t("card.dueOnState", { date: day, state: t(state) })
           : t("card.dueOn", { date: day })}
       </span>
+    </span>
+  );
+}
+
+/** The ticked and all checklist items on a tile (prototype .bdg), green once all are ticked. */
+function ChecklistBadge({ done, total }: { done: number; total: number }) {
+  const complete = done === total;
+  return (
+    <span
+      title={t("card.checklistItems")}
+      data-complete={complete ? true : undefined}
+      className={`inline-flex items-center gap-1 rounded-[5px] ${complete ? "bg-ok-bg px-1.5 py-px text-ok" : "px-[3px]"}`}
+    >
+      <Icon name="checksq" className="size-3.5" />
+      <span aria-hidden="true">{t("card.checklistRatio", { done, total })}</span>
+      <span className="sr-only">{t("card.checklistCount", { done, total })}</span>
     </span>
   );
 }

@@ -98,6 +98,13 @@ const PATHS = {
     </>
   ),
   pencil: <path d="M4 20l1-4L16 5l3 3L8 19z" />,
+  checksq: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+    </>
+  ),
+  trash: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
   user: (
     <>
       <circle cx="12" cy="8" r="3.5" />
