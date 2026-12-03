@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Read it at the start of a session; update it at the end of every task.
 Task details live in docs/milestones/Mx.md, judgment calls in docs/decisions.md, milestone reports in docs/progress.md.
 
-Updated 2026-12-03 · `dev` at 235a879 (#95) · open PR #96 (M2-04 part 6a)
+Updated 2026-12-03 · `dev` at da96c3e (#96) · M2-04 part 6b on `feature/card-comments` (local, one commit, not pushed)
 
 ## Now
 
@@ -20,21 +20,22 @@ M2 · Core boards (release 0.2.0):
   - Part 3d, comments API (D54): merged (#91). Open for the owner: Q-M2-1 in M2.md (nobody can remove a comment that is not theirs).
   - Parts 4a, 4b, 5a and 5b, the dialog with title, done and description, the Card menu with Dates and Cover, labels, and people with due and done on the tiles (D55 to D58): merged (#92 to #95).
   - Part 6 split into 6a (checklists) and 6b (comments) (D59).
-  - Part 6a, checklists (D59): PR #96 from `feature/card-checklists` into `dev`, open. The dialog reads the card's checklists beside the card and shows them under the description: title (rename), up and down arrows, Hide checked items (view only, observers too), Delete (no Undo, D59), the progress bar, items to tick, rename and delete, and Add an item (Enter adds and keeps the box open). Checklist in the Card menu and Add checklist under the checklists open the Add checklist popup once the checklists are read. Tiles show ticked/all items, green when all are ticked.
-  - scripts/ci.sh green (253 vitest, backend unchanged at 97.2%, initial JS 144.9 KB gzip). e2e `checklists.spec.ts` (new), `card.spec.ts`, `labels.spec.ts` and `people.spec.ts` green, light and dark (installed Chrome); other e2e specs not run (no change there). Visual check in M2.md (ticked items struck through, fixed).
-  - Reviewer agent (M2, base `origin/dev`), outcomes for the PR description. Fixed in the same commit: Checklist in the Card menu, and adding, wait until the checklists are read, so a failed or slow read can no longer hide them and zero the tile count (test); percent and ticked/all text moved into i18n; the checklist header and progress split out of the section. Answered in D59: nothing shows while the checklists load; a checklist or item deleted elsewhere stays until the card is reopened (live updates in M3); `updated_at` is not refreshed (as D57). Won't fix unless the owner asks: size (about 1150 lines with tests, about 700 without; one concern; the split would be tile badge first, then the dialog). Security agent not run: no change in `shared/api`, auth or the server.
+  - Part 6a, checklists (D59): merged (#96).
+  - Part 6b, comments (D60): on `feature/card-comments`, cut from `dev` at da96c3e, one local commit, not pushed. The right column of the card shows the comment box on top for editors (Save or Ctrl+Enter; the button is named "Save comment"), then the comments newest first with author ("Former member" when gone), how long ago and "(edited)", the text as written; "Show older comments" reads the next page of 50. The author edits in the same box (with Cancel) and deletes under the comment (no Undo, D60); observers only read, even their own. Tiles show the comment count.
+  - scripts/ci.sh green (266 vitest, backend unchanged at 97.2%, initial JS 146.5 KB gzip). e2e `comments.spec.ts` (new), `checklists.spec.ts`, `card.spec.ts` (Save lookup now exact, beside "Save comment"), `labels.spec.ts`, `people.spec.ts` and `dates.spec.ts` green, light and dark (installed Chrome). Visual check in M2.md (box and bubbles on the surface colour, fixed).
+  - Reviewer agent (M2, base `origin/dev`), outcomes for the PR description. Fixed in the same commit: "1 comment" for screen readers (test); the refused-comment test checks the reason; the box only reads while saving so nothing typed is lost (test); a refused delete keeps an open edit; the hover date in en-GB; `when.daysShort`; `CommentBox` split out. Answered in D60: Edit replaces a typed draft as in the prototype; times are not refreshed while the card stays open. Won't fix: size (about 770 lines, half tests; one concern). Security agent not run: no change in `shared/api`, auth or the server.
 
 ## Next
 
-1. Owner: review and merge #96. Say whether D59 stands: delete a checklist with no Undo or confirm, item drag left for M2-08, PR size over the guide. Answer Q-M2-1 in M2.md, and whether D56, D57 and D58 stand. Delete `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items`, local `wip-checklists-all` and the merged branches of #92 to #95. Tick M2-03 in M2.md if the owner agrees it is done.
-2. M2-04 part 6b: comments in the card dialog (the comment box on top of the right column, the comments newest first with edit and delete of your own, observers read only), and the comment count on the tiles (open design/ first: .cmt, the comment list, the tile .bdgs comment badge). Branch from `feature/card-checklists` or from `dev` once 6a merges.
+1. Owner: review the `feature/card-comments` commit and say whether to push it and open its PR. Say whether D59 and D60 stand (no Undo on deleting a checklist or a comment; item drag in M2-08; Edit replaces a typed draft). Answer Q-M2-1 in M2.md, and whether D56 to D58 stand. Delete the merged branches (`feature/card-checklists` and those of #92 to #95), `feature/comments-api`, `feature/card-content-schema`, `feature/checklists-api`, `feature/checklist-items` and local `wip-checklists-all`. Tick M2-03 in M2.md if the owner agrees it is done.
+2. After 6b merges, tick M2-04 in M2.md (every part done) and start M2-05: events and activity log, Archived items with a confirmed "Delete forever" (deviation #4); the card's "Show details" activity feed belongs there.
 3. Owner: run deploy/README.md "First time" on the host; that proves M1-08's last lines and M1-01's (web on Pages reaches the API); tick both, then cut `release/0.1.0`. To ship 0.1.0 without the board tables, cut it from 36ea062 (the `dev` commit before M2-01); either way the release before tenant 0002 runs on a migrated file (D21).
 4. Owner: delete the merged branches `feature/card-people-api`, `feature/card-labels-api`, `feature/card-details-api`, `feature/board-drag-and-drop`, `feature/board-access`, `feature/list-archive`, `feature/board-star-close`, `feature/board-screen`, `feature/board-editing`, `feature/board-editing-on-dev`, and local `feature/board-actions`.
 
 ## Waiting on the owner
 
 - Q2 (M1.md): list a suspended company in the switcher, greyed. Built that way (D30); still proposed.
-- D23, D25, D27 to D33, D36 to D46 and D48 to D59 are proposed, not decided.
+- D23, D25, D27 to D33, D36 to D46 and D48 to D60 are proposed, not decided.
 - Claude setup: turn off the plugins and connectors this project does not use (list in the Claude setup PR).
 - Real design tokens: design/tokens.css is still the placeholder, so colours and font differ from the prototype (M1.md, Visual check).
 

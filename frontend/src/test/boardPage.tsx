@@ -76,7 +76,10 @@ export const detail = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-export type Routes = Record<string, Reply | "hang" | ((body: unknown) => Reply | Promise<Reply>)>;
+export type Routes = Record<
+  string,
+  Reply | "hang" | ((body: unknown, query: URLSearchParams) => Reply | Promise<Reply>)
+>;
 
 /** Ana signed in to Harbor with `role` on the project; `routes` add to or
  * replace the board's answers. */
@@ -91,6 +94,7 @@ export function signedIn(routes: Routes = {}, role = "member"): Call[] {
     [`GET ${B}/people`]: { status: 200, body: [] },
     [`GET ${C}`]: { status: 200, body: detail() },
     [`GET ${C}/checklists`]: { status: 200, body: [] },
+    [`GET ${C}/comments`]: { status: 200, body: { items: [], next: null } },
     ...routes,
   });
 }

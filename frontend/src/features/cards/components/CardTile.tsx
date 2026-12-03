@@ -9,7 +9,7 @@ import { LabelChips } from "./Labels";
 import { MemberFaces } from "./Members";
 
 /** A card on its list (prototype .cd): its cover colour, labels, done box,
- * title, due date, checklist count and people. The tile opens the card dialog; `onDone` is
+ * title, due date, comment and checklist counts, and people. The tile opens the card dialog; `onDone` is
  * left out where nobody may change cards. `draggable` is left out where
  * nobody may move cards, and false while another move is saved. */
 export function CardTile({
@@ -86,12 +86,26 @@ export function CardTile({
           {card.title}
         </div>
       </div>
-      {(card.due_at !== null || card.checklist_items > 0 || hasPeople) && (
+      {(card.due_at !== null || card.comments > 0 || card.checklist_items > 0 || hasPeople) && (
         <div
           onClick={onOpen}
           className="-mt-px flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1.5 px-2.5 pb-2 text-[0.76rem] text-muted"
         >
           {card.due_at !== null && <DueBadge due={card.due_at} done={done} />}
+          {card.comments > 0 && (
+            <span
+              title={t("card.commentsBadge")}
+              className="inline-flex items-center gap-1 px-[3px]"
+            >
+              <Icon name="msg" className="size-3.5" />
+              <span aria-hidden="true">{card.comments}</span>
+              <span className="sr-only">
+                {card.comments === 1
+                  ? t("card.commentOne")
+                  : t("card.commentCount", { count: card.comments })}
+              </span>
+            </span>
+          )}
           {card.checklist_items > 0 && (
             <ChecklistBadge done={card.checklist_done} total={card.checklist_items} />
           )}

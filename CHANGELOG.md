@@ -5,6 +5,7 @@ What people and API callers can notice, per release. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- In a card, owners and members write comments in the box on top of the comments column (Save or Ctrl+Enter), and edit or delete their own; comments show newest first with their author and how long ago, older ones a page at a time. Card tiles show how many comments a card has. Observers only read.
 - In a card, owners and members add checklists from the Card menu or the button under them, add, rename, tick and delete items, and rename, reorder and delete checklists; each shows its progress, and its ticked items can be hidden. Card tiles show how many checklist items are ticked, green once all are. Observers only read.
 - In a card, owners and members open Members from the Card menu or the + beside the card's people and put someone who opens the board on the card or take them off; observers are listed but never offered. Card tiles show the people on the card, its due date (overdue, due soon or complete) and a done box that owners and members tick without opening the card. `GET .../boards/{id}/people` lists who may open a board, with their role.
 - In a card, owners and members open Labels from the Card menu or the + beside the card's labels: find a label, put it on or take it off, make one (a name, or a colour only) and rename, recolour or delete one. The card and its tile show its labels; observers only see them.

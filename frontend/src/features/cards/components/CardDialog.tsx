@@ -18,8 +18,10 @@ import {
 import { labelActions } from "../labelActions";
 import { memberActions } from "../memberActions";
 import { useChecklists } from "../useChecklists";
+import { useComments } from "../useComments";
 import { DoneBox, DueButton, Fact } from "./CardFacts";
 import { Checklists } from "./Checklists";
+import { Comments } from "./Comments";
 import { LabelChips } from "./Labels";
 import { MemberFaces } from "./Members";
 import { useCardPanels } from "./useCardPanels";
@@ -189,6 +191,7 @@ function Details({
   const assigning = memberActions({ slug, board, card, people, attempt, show });
 
   const checklists = useChecklists({ slug, board, card, attempt, show });
+  const comments = useComments({ slug, board, card, attempt, show });
 
   const panels = useCardPanels(card, saving, save, labelling, assigning, checklists);
   const done = card.done_at !== null;
@@ -291,6 +294,7 @@ function Details({
           className={`min-h-0 min-w-0 overflow-y-auto border-l border-line bg-surface px-[22px] pb-7 max-[900px]:overflow-visible max-[900px]:border-t max-[900px]:border-l-0 max-[900px]:pt-4 ${top}`}
         >
           <SectionHeading icon="msg">{t("card.comments")}</SectionHeading>
+          <Comments comments={comments} changes={changes} saving={saving} />
         </aside>
       </div>
     </>
