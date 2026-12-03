@@ -3,7 +3,7 @@ import { api } from "@/shared/api";
 /** What a card tile shows. `rank` sorts the cards of a list as plain text;
  * `label_ids` are labels of its board and `member_ids` the people on it,
  * smallest id first; `checklist_items` counts the items of all its
- * checklists and `checklist_done` the ticked ones. */
+ * checklists, `checklist_done` the ticked ones and `comments` its comments. */
 export interface Card {
   id: number;
   list_id: number;
@@ -19,6 +19,7 @@ export interface Card {
   member_ids: number[];
   checklist_items: number;
   checklist_done: number;
+  comments: number;
 }
 
 /** A label of the board; the name may be empty, a colour only. */
@@ -72,6 +73,23 @@ export interface Checklist {
   rank: string;
   created_at: string;
   items: ChecklistItem[];
+}
+
+/** A comment on a card, plain text; `author` is null once the author is gone,
+ * and `edited_at` is set once the text was changed. */
+export interface Comment {
+  id: number;
+  card_id: number;
+  author: { id: number; name: string } | null;
+  body: string;
+  created_at: string;
+  edited_at: string | null;
+}
+
+/** Comments newest first; `next` is where the next page starts, null at the end. */
+export interface CommentPage {
+  items: Comment[];
+  next: number | null;
 }
 
 /** A list with its open cards in order. */
@@ -304,4 +322,39 @@ export function updateItem(
 
 export function deleteItem(slug: string, board: BoardRef, itemId: number): Promise<void> {
   return api<void>(`${at(slug, board)}/checklist-items/${itemId}`, { method: "DELETE" });
+}
+
+/** A page of a card's comments, newest first, older than `before` when given. */
+export function cardComments(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  before: number | null,
+): Promise<CommentPage> {
+  const query = before === null ? "" : `?before=${before}`;
+  return api<CommentPage>(`${at(slug, board)}/cards/${cardId}/comments${query}`);
+}
+
+export function writeComment(
+  slug: string,
+  board: BoardRef,
+  cardId: number,
+  body: string,
+): Promise<Comment> {
+  return api<Comment>(`${at(slug, board)}/cards/${cardId}/comments`, json("POST", { body }));
+}
+
+/** Change the text of your own comment. */
+export function editComment(
+  slug: string,
+  board: BoardRef,
+  commentId: number,
+  body: string,
+): Promise<Comment> {
+  return api<Comment>(`${at(slug, board)}/comments/${commentId}`, json("PATCH", { body }));
+}
+
+/** Delete your own comment. */
+export function deleteComment(slug: string, board: BoardRef, commentId: number): Promise<void> {
+  return api<void>(`${at(slug, board)}/comments/${commentId}`, { method: "DELETE" });
 }

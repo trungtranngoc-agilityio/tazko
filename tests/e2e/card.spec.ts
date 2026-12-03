@@ -61,7 +61,7 @@ test("a card keeps its title, done and description, and an observer only reads i
   await card.getByRole("button", { name: "Link" }).click();
   await card.getByRole("textbox", { name: "Link address" }).fill("https://example.com/brief");
   await card.getByRole("button", { name: "Apply" }).click();
-  await card.getByRole("button", { name: "Save" }).click();
+  await card.getByRole("button", { name: "Save", exact: true }).click();
   const description = card.getByRole("region", { name: "Description" });
   await expect(description.getByRole("textbox")).toHaveCount(0);
   await expect(description.getByRole("heading", { level: 3, name: "Goals" })).toBeVisible();

@@ -26,3 +26,14 @@ export function when(
   if (days < 7) return t("when.daysAgo", { days });
   return at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
+
+/** How long ago, as the prototype writes it under a comment: "Just now",
+ * "12 min ago", "3 h ago", then "2 d ago". */
+export function ago(iso: string, now = new Date()): string {
+  const minutes = Math.round((now.getTime() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return t("when.justNow");
+  if (minutes < 60) return t("when.minutesAgo", { minutes });
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return t("when.hoursAgo", { hours });
+  return t("when.daysShort", { days: Math.round(hours / 24) });
+}

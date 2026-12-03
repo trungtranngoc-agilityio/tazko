@@ -66,9 +66,9 @@ export function BoardLists({
   // Only the tile's own fields: the board keeps no descriptions.
   const cardChanged = (card: CardDetail) => {
     const { id, title, done_at, due_at, cover_color, label_ids, member_ids, updated_at } = card;
-    const { checklist_items, checklist_done } = card;
+    const { checklist_items, checklist_done, comments } = card;
     const tile = { title, done_at, due_at, cover_color, label_ids, member_ids, updated_at };
-    const counts = { checklist_items, checklist_done };
+    const counts = { checklist_items, checklist_done, comments };
     setLists((all) =>
       all.map((l) => ({
         ...l,
