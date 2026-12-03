@@ -10,11 +10,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from tazko.db.tenant import Tenants
 from tazko.modules.users.service import User
 from tests.integration.company import as_, join, write
 from tests.integration.oidc import FakeGoogle
 from tests.integration.test_cards import add_card, add_list, make_board
-from tests.integration.test_checklists import add_checklist
+from tests.integration.test_checklist_items import add_item
+from tests.integration.test_checklists import add_checklist, payloads
 from tests.integration.test_comments import add_comment
 from tests.integration.test_labels import add_label
 
@@ -94,7 +96,9 @@ def test_activity_is_read_a_page_at_a_time(client: TestClient, board: str) -> No
     assert last["next"] is None
 
 
-@pytest.mark.parametrize("query", [{"limit": 0}, {"limit": 201}, {"before": 0}, {"before": "x"}])
+@pytest.mark.parametrize(
+    "query", [{"limit": 0}, {"limit": 201}, {"before": 0}, {"before": 2**63}, {"before": "x"}]
+)
 def test_a_malformed_page_is_refused(client: TestClient, board: str, query: dict[str, Any]) -> None:
     assert client.get(f"{board}/activity", params=query).status_code == 422
 
@@ -114,11 +118,14 @@ def test_a_card_activity_shows_only_that_card(client: TestClient, board: str) ->
     assert {i["card"]["id"] for i in page["items"]} == {card}
 
 
-def test_activity_never_carries_what_was_written(client: TestClient, board: str) -> None:
-    todo = add_list(client, board, "To do")
-    card = add_card(client, board, todo, "Write the brief")
-    add_comment(client, board, card, "A private thought")
-    add_checklist(client, board, card, "Secret steps")
+def test_activity_never_carries_what_was_written(
+    client: TestClient, tenants: Tenants, board: str
+) -> None:
+    card = add_card(client, board, add_list(client, board, "To do"), "Write the brief")
+    steps = add_checklist(client, board, card, "Secret steps")
+    add_item(client, board, steps, "A private thought")
+    # The events keep that text, so only the answer can leave it out.
+    assert payloads(tenants, "checklist.item_added")[0]["text"] == "A private thought"
 
     got = client.get(f"{board}/activity")
 
@@ -130,6 +137,7 @@ def test_a_deleted_card_keeps_its_events_without_its_title(client: TestClient, b
     todo = add_list(client, board, "To do")
     card = add_card(client, board, todo, "Write the brief")
     write(client, "PATCH", f"{board}/cards/{card}", {"archived": True})
+    assert kinds(activity(client, f"{board}/cards/{card}"))[0] == "card.archived"
     write(client, "DELETE", f"{board}/cards/{card}")
 
     deleted, archived, created, *_ = activity(client, board)["items"]
@@ -144,14 +152,24 @@ def test_a_deleted_card_keeps_its_events_without_its_title(client: TestClient, b
     assert client.get(f"{board}/cards/{card}/activity").status_code == 404
 
 
-def test_a_deleted_label_is_named_as_it_was(client: TestClient, board: str) -> None:
+def test_every_event_of_a_deleted_label_names_it_as_it_was_last(
+    client: TestClient, board: str
+) -> None:
+    card = add_card(client, board, add_list(client, board, "To do"), "Write the brief")
     label = add_label(client, board, "Urgent", "red")
+    write(client, "PUT", f"{board}/cards/{card}/labels/{label}")
+    write(client, "PATCH", f"{board}/labels/{label}", {"name": "Late", "color": "orange"})
     write(client, "DELETE", f"{board}/labels/{label}")
 
-    deleted, created, _ = activity(client, board)["items"]
+    named = [(i["kind"], i["label"]) for i in activity(client, board)["items"] if i["label"]]
 
-    assert deleted["label"] == {"id": label, "name": "Urgent", "color": "red"}
-    assert created["label"] == {"id": label, "name": "Urgent", "color": "red"}
+    last = {"id": label, "name": "Late", "color": "orange"}
+    assert named == [
+        ("label.deleted", last),
+        ("label.updated", last),
+        ("card.labeled", last),
+        ("label.created", last),
+    ]
 
 
 def test_starring_a_board_is_not_activity(client: TestClient, board: str) -> None:

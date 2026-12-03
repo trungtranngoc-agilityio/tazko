@@ -68,11 +68,14 @@ class _Names:
             return {i for e in rows for k in keys if (i := _id(e, k)) is not None}
 
         actors = {e.actor_id for e in rows if e.actor_id is not None}
+        labels = repo.labels(conn, board_id, ids("label_id"))
+        # A deleted label is named as it was last, from its deletion event, on all its events.
+        gone = repo.deleted_labels(conn, board_id, ids("label_id") - labels.keys())
         return cls(
             people=repo.people(conn, actors | ids("person_id")),
             cards=repo.cards(conn, board_id, ids("card_id")),
             lists=repo.lists(conn, board_id, ids("list_id", "from_list", "to_list")),
-            labels=repo.labels(conn, board_id, ids("label_id")),
+            labels=labels | gone,
         )
 
     def person(self, person_id: int | None) -> Named | None:
@@ -91,13 +94,8 @@ class _Names:
         label_id = _id(event, "label_id")
         if label_id is None:
             return None
-        if row := self.labels.get(label_id):
-            return Label(label_id, row["name"], row["color"])
-        # A deleted label's event keeps its name and colour, which are not text anyone wrote.
-        name, color = event.payload.get("name"), event.payload.get("color")
-        if isinstance(name, str) and isinstance(color, str):
-            return Label(label_id, name, color)
-        return None
+        row = self.labels.get(label_id)
+        return Label(label_id, row["name"], row["color"]) if row else None
 
 
 def _entry(names: _Names, event: Event) -> Entry:
@@ -119,18 +117,16 @@ def _entry(names: _Names, event: Event) -> Entry:
 def _page(
     at: Where, card_id: int | None, *, before: int | None, limit: int
 ) -> tuple[list[Entry], int | None]:
-    def run(conn: sqlite3.Connection) -> list[Entry]:
+    def run(conn: sqlite3.Connection) -> tuple[list[Entry], bool]:
         if card_id is None:
             cards.require_readable_board(conn, at)
         else:
             cards.require_readable_card(conn, at, card_id)
         rows = repo.page(conn, at.board_id, card_id=card_id, before=before, limit=limit + 1)
         names = _Names.of(conn, at.board_id, rows[:limit])
-        return [_entry(names, e) for e in rows]
+        return [_entry(names, e) for e in rows[:limit]], len(rows) > limit
 
-    entries = at.company.tenant.db.read(run)
-    more = len(entries) > limit
-    entries = entries[:limit]
+    entries, more = at.company.tenant.db.read(run)
     return entries, (entries[-1].id if more else None)
 
 

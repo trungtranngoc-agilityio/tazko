@@ -82,3 +82,18 @@ def labels(conn: sqlite3.Connection, board_id: int, ids: set[int]) -> dict[int, 
         return {}
     sql = f"SELECT id, name, color FROM labels WHERE board_id = ? AND id IN ({_marks(ids)})"  # noqa: S608 (only placeholders are built)
     return _by_id(conn.execute(sql, (board_id, *ids)))
+
+
+def deleted_labels(
+    conn: sqlite3.Connection, board_id: int, ids: set[int]
+) -> dict[int, sqlite3.Row]:
+    """The name and colour each deleted label had, kept by its `label.deleted` event."""
+    if not ids:
+        return {}
+    sql = (
+        "SELECT json_extract(payload, '$.label_id') AS id,"  # noqa: S608 (only placeholders are built)
+        " json_extract(payload, '$.name') AS name, json_extract(payload, '$.color') AS color"
+        " FROM events WHERE board_id = ? AND type = 'label.deleted'"
+        f" AND json_extract(payload, '$.label_id') IN ({_marks(ids)})"
+    )
+    return _by_id(conn.execute(sql, (board_id, *ids)))
