@@ -26,7 +26,7 @@ M2 · Core boards (release 0.2.0):
   - Part 1, archived items API (D61): merged (#98).
   - Part 2 split into 2a (activity API) and 2b (the every-change-writes-one-event test) (D63).
   - Part 2a, activity API (D63): merged (#101). Waiting on the owner: agree to defer the card-activity index; confirm a deleted label is named as it was.
-  - Part 2b, every change writes one event (D64): `feature/every-change-writes-one-event`, local commit, not pushed. `test_events.py` reads every write route on a board from the app and runs one change each: exactly one event, on that board. No route needed a fix.
+  - Part 2b, every change writes one event (D64): `feature/every-change-writes-one-event`, local commit, not pushed. `test_events.py` reads every write route on a board from the app and runs each of its 40 changes: exactly one event of its kind, on that board; several changes in one request write one each. No route needed a fix.
 
 Outside the milestones: the README rewrite (#100) and the Admin console link for a super admin in no company (#99, D62) are merged.
 

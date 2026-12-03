@@ -1,8 +1,8 @@
-"""Every change to a board writes one event in the same transaction. One table
-names a change for each write route on a board, so a route added without an
-entry here fails the first test, and one that writes no event, or two, fails
-the second. Fixtures: conftest.py (pia, launch); helpers: company.py and the
-module tests."""
+"""Every change to a board writes one event of its kind, on that board. One
+table names the changes each write route on a board makes, every one of them,
+so a route added without an entry fails the first test, and a change that
+writes no event, two, or the wrong kind fails the second. Fixtures:
+conftest.py (pia, launch); helpers: company.py and the module tests."""
 
 from __future__ import annotations
 
@@ -52,103 +52,236 @@ class Board:
 
 @dataclass(frozen=True)
 class Change:
-    """One request that changes one thing; `given` prepares what it needs."""
+    """One request that makes one change; `given` prepares what it needs."""
 
+    method: str
+    route: str
+    kind: str
     path: Callable[[Board], str]
     body: Callable[[Board], Any] = lambda b: None
     given: Callable[[Board], None] = lambda b: None
 
 
-def _archived(b: Board) -> None:
-    write(b.client, "PATCH", f"{b.path}/cards/{b.card}", {"archived": True})
+def _patch(b: Board, route: str, body: Any) -> None:
+    got = write(b.client, "PATCH", f"{b.path}{route}", body)
+    assert got.status_code < 300, got.text
 
 
-CHANGES: dict[tuple[str, str], Change] = {
-    ("POST", ""): Change(lambda b: b.path.rsplit("/", 1)[0], lambda b: {"name": "Next"}),
-    ("PATCH", "/{board_id}"): Change(lambda b: b.path, lambda b: {"name": "Renamed"}),
-    ("PUT", "/{board_id}/access"): Change(
-        lambda b: f"{b.path}/access", lambda b: {"restricted": True, "people": []}
+B, LIST, CARD = "/{board_id}", "/{board_id}/lists/{list_id}", "/{board_id}/cards/{card_id}"
+ITEM = "/{board_id}/checklist-items/{item_id}"
+
+
+def _board(kind: str, body: Any, given: Callable[[Board], None] = lambda b: None) -> Change:
+    return Change("PATCH", B, kind, lambda b: b.path, lambda b: body, given)
+
+
+def _list(kind: str, body: Any, given: Callable[[Board], None] = lambda b: None) -> Change:
+    return Change("PATCH", LIST, kind, lambda b: f"{b.path}/lists/{b.todo}", lambda b: body, given)
+
+
+def _card(kind: str, body: Any, given: Callable[[Board], None] = lambda b: None) -> Change:
+    return Change("PATCH", CARD, kind, lambda b: f"{b.path}/cards/{b.card}", lambda b: body, given)
+
+
+def _item(kind: str, body: Any, given: Callable[[Board], None] = lambda b: None) -> Change:
+    return Change(
+        "PATCH", ITEM, kind, lambda b: f"{b.path}/checklist-items/{b.item}", lambda b: body, given
+    )
+
+
+CHANGES: list[Change] = [
+    Change(
+        "POST", "", "board.created", lambda b: b.path.rsplit("/", 1)[0], lambda b: {"name": "Next"}
     ),
-    ("PUT", "/{board_id}/star"): Change(lambda b: f"{b.path}/star"),
-    ("DELETE", "/{board_id}/star"): Change(
-        lambda b: f"{b.path}/star", given=lambda b: b.put("/star")
+    _board("board.updated", {"name": "Renamed"}),
+    _board("board.archived", {"archived": True}),
+    _board("board.restored", {"archived": False}, lambda b: _patch(b, "", {"archived": True})),
+    Change(
+        "PUT",
+        f"{B}/access",
+        "board.access_changed",
+        lambda b: f"{b.path}/access",
+        lambda b: {"restricted": True, "people": []},
     ),
-    ("POST", "/{board_id}/lists"): Change(lambda b: f"{b.path}/lists", lambda b: {"name": "Later"}),
-    ("PATCH", "/{board_id}/lists/{list_id}"): Change(
-        lambda b: f"{b.path}/lists/{b.todo}", lambda b: {"name": "Soon"}
+    Change("PUT", f"{B}/star", "board.starred", lambda b: f"{b.path}/star"),
+    Change(
+        "DELETE",
+        f"{B}/star",
+        "board.unstarred",
+        lambda b: f"{b.path}/star",
+        given=lambda b: b.put("/star"),
     ),
-    ("PUT", "/{board_id}/lists/{list_id}/position"): Change(
-        lambda b: f"{b.path}/lists/{b.todo}/position", lambda b: {"after_id": b.done}
+    Change(
+        "POST",
+        f"{B}/lists",
+        "list.created",
+        lambda b: f"{b.path}/lists",
+        lambda b: {"name": "Later"},
     ),
-    ("POST", "/{board_id}/lists/{list_id}/cards"): Change(
-        lambda b: f"{b.path}/lists/{b.todo}/cards", lambda b: {"title": "Another"}
+    _list("list.updated", {"name": "Soon"}),
+    _list("list.archived", {"archived": True}),
+    _list(
+        "list.restored",
+        {"archived": False},
+        lambda b: _patch(b, f"/lists/{b.todo}", {"archived": True}),
     ),
-    ("PATCH", "/{board_id}/cards/{card_id}"): Change(
-        lambda b: f"{b.path}/cards/{b.card}", lambda b: {"title": "Retitled"}
+    Change(
+        "PUT",
+        f"{LIST}/position",
+        "list.moved",
+        lambda b: f"{b.path}/lists/{b.todo}/position",
+        lambda b: {"after_id": b.done},
     ),
-    ("PUT", "/{board_id}/cards/{card_id}/position"): Change(
+    Change(
+        "POST",
+        f"{LIST}/cards",
+        "card.created",
+        lambda b: f"{b.path}/lists/{b.todo}/cards",
+        lambda b: {"title": "Another"},
+    ),
+    _card("card.updated", {"title": "Retitled"}),
+    _card("card.completed", {"done": True}),
+    _card(
+        "card.reopened", {"done": False}, lambda b: _patch(b, f"/cards/{b.card}", {"done": True})
+    ),
+    _card("card.archived", {"archived": True}),
+    _card(
+        "card.restored",
+        {"archived": False},
+        lambda b: _patch(b, f"/cards/{b.card}", {"archived": True}),
+    ),
+    Change(
+        "PUT",
+        f"{CARD}/position",
+        "card.moved",
         lambda b: f"{b.path}/cards/{b.card}/position",
         lambda b: {"list_id": b.done, "after_id": None},
     ),
-    ("PUT", "/{board_id}/cards/{card_id}/labels/{label_id}"): Change(
-        lambda b: f"{b.path}/cards/{b.card}/labels/{b.label}"
+    Change(
+        "PUT",
+        f"{CARD}/labels/{{label_id}}",
+        "card.labeled",
+        lambda b: f"{b.path}/cards/{b.card}/labels/{b.label}",
     ),
-    ("DELETE", "/{board_id}/cards/{card_id}/labels/{label_id}"): Change(
+    Change(
+        "DELETE",
+        f"{CARD}/labels/{{label_id}}",
+        "card.unlabeled",
         lambda b: f"{b.path}/cards/{b.card}/labels/{b.label}",
         given=lambda b: b.put(f"/cards/{b.card}/labels/{b.label}"),
     ),
-    ("PUT", "/{board_id}/cards/{card_id}/members/{person_id}"): Change(
-        lambda b: f"{b.path}/cards/{b.card}/members/{b.person}"
+    Change(
+        "PUT",
+        f"{CARD}/members/{{person_id}}",
+        "card.assigned",
+        lambda b: f"{b.path}/cards/{b.card}/members/{b.person}",
     ),
-    ("DELETE", "/{board_id}/cards/{card_id}/members/{person_id}"): Change(
+    Change(
+        "DELETE",
+        f"{CARD}/members/{{person_id}}",
+        "card.unassigned",
         lambda b: f"{b.path}/cards/{b.card}/members/{b.person}",
         given=lambda b: b.put(f"/cards/{b.card}/members/{b.person}"),
     ),
-    ("DELETE", "/{board_id}/cards/{card_id}"): Change(
-        lambda b: f"{b.path}/cards/{b.card}", given=_archived
+    Change(
+        "DELETE",
+        CARD,
+        "card.deleted",
+        lambda b: f"{b.path}/cards/{b.card}",
+        given=lambda b: _patch(b, f"/cards/{b.card}", {"archived": True}),
     ),
-    ("POST", "/{board_id}/labels"): Change(
-        lambda b: f"{b.path}/labels", lambda b: {"name": "Blocked", "color": "red"}
+    Change(
+        "POST",
+        f"{B}/labels",
+        "label.created",
+        lambda b: f"{b.path}/labels",
+        lambda b: {"name": "Blocked", "color": "red"},
     ),
-    ("PATCH", "/{board_id}/labels/{label_id}"): Change(
-        lambda b: f"{b.path}/labels/{b.label}", lambda b: {"name": "Late"}
+    Change(
+        "PATCH",
+        f"{B}/labels/{{label_id}}",
+        "label.updated",
+        lambda b: f"{b.path}/labels/{b.label}",
+        lambda b: {"name": "Late"},
     ),
-    ("DELETE", "/{board_id}/labels/{label_id}"): Change(lambda b: f"{b.path}/labels/{b.label}"),
-    ("POST", "/{board_id}/cards/{card_id}/comments"): Change(
-        lambda b: f"{b.path}/cards/{b.card}/comments", lambda b: {"body": "Looks good"}
+    Change(
+        "DELETE",
+        f"{B}/labels/{{label_id}}",
+        "label.deleted",
+        lambda b: f"{b.path}/labels/{b.label}",
     ),
-    ("PATCH", "/{board_id}/comments/{comment_id}"): Change(
-        lambda b: f"{b.path}/comments/{b.comment}", lambda b: {"body": "Looks fine"}
+    Change(
+        "POST",
+        f"{CARD}/comments",
+        "comment.created",
+        lambda b: f"{b.path}/cards/{b.card}/comments",
+        lambda b: {"body": "Looks good"},
     ),
-    ("DELETE", "/{board_id}/comments/{comment_id}"): Change(
-        lambda b: f"{b.path}/comments/{b.comment}"
+    Change(
+        "PATCH",
+        f"{B}/comments/{{comment_id}}",
+        "comment.edited",
+        lambda b: f"{b.path}/comments/{b.comment}",
+        lambda b: {"body": "Looks fine"},
     ),
-    ("POST", "/{board_id}/cards/{card_id}/checklists"): Change(
-        lambda b: f"{b.path}/cards/{b.card}/checklists", lambda b: {"title": "Checks"}
+    Change(
+        "DELETE",
+        f"{B}/comments/{{comment_id}}",
+        "comment.deleted",
+        lambda b: f"{b.path}/comments/{b.comment}",
     ),
-    ("PATCH", "/{board_id}/checklists/{checklist_id}"): Change(
-        lambda b: f"{b.path}/checklists/{b.steps}", lambda b: {"title": "Stages"}
+    Change(
+        "POST",
+        f"{CARD}/checklists",
+        "checklist.created",
+        lambda b: f"{b.path}/cards/{b.card}/checklists",
+        lambda b: {"title": "Checks"},
     ),
-    ("PUT", "/{board_id}/checklists/{checklist_id}/position"): Change(
-        lambda b: f"{b.path}/checklists/{b.steps}/position", lambda b: {"after_id": b.more}
+    Change(
+        "PATCH",
+        f"{B}/checklists/{{checklist_id}}",
+        "checklist.renamed",
+        lambda b: f"{b.path}/checklists/{b.steps}",
+        lambda b: {"title": "Stages"},
     ),
-    ("DELETE", "/{board_id}/checklists/{checklist_id}"): Change(
-        lambda b: f"{b.path}/checklists/{b.more}"
+    Change(
+        "PUT",
+        f"{B}/checklists/{{checklist_id}}/position",
+        "checklist.moved",
+        lambda b: f"{b.path}/checklists/{b.steps}/position",
+        lambda b: {"after_id": b.more},
     ),
-    ("POST", "/{board_id}/checklists/{checklist_id}/items"): Change(
-        lambda b: f"{b.path}/checklists/{b.steps}/items", lambda b: {"text": "Proofread"}
+    Change(
+        "DELETE",
+        f"{B}/checklists/{{checklist_id}}",
+        "checklist.deleted",
+        lambda b: f"{b.path}/checklists/{b.more}",
     ),
-    ("PATCH", "/{board_id}/checklist-items/{item_id}"): Change(
-        lambda b: f"{b.path}/checklist-items/{b.item}", lambda b: {"text": "Print"}
+    Change(
+        "POST",
+        f"{B}/checklists/{{checklist_id}}/items",
+        "checklist.item_added",
+        lambda b: f"{b.path}/checklists/{b.steps}/items",
+        lambda b: {"text": "Proofread"},
     ),
-    ("PUT", "/{board_id}/checklist-items/{item_id}/position"): Change(
+    _item("checklist.item_updated", {"text": "Print"}),
+    _item("checklist.item_completed", {"done": True}),
+    _item(
+        "checklist.item_reopened",
+        {"done": False},
+        lambda b: _patch(b, f"/checklist-items/{b.item}", {"done": True}),
+    ),
+    Change(
+        "PUT",
+        f"{ITEM}/position",
+        "checklist.item_moved",
         lambda b: f"{b.path}/checklist-items/{b.item}/position",
         lambda b: {"checklist_id": b.more, "after_id": None},
     ),
-    ("DELETE", "/{board_id}/checklist-items/{item_id}"): Change(
-        lambda b: f"{b.path}/checklist-items/{b.item}"
+    Change(
+        "DELETE", ITEM, "checklist.item_deleted", lambda b: f"{b.path}/checklist-items/{b.item}"
     ),
-}
+]
 
 
 def _api_routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
@@ -156,6 +289,7 @@ def _api_routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
     for route in routes:
         if isinstance(route, APIRoute):
             yield route
+        # FastAPI keeps an included router whole; its routes are on `original_router`.
         elif inner := getattr(route, "original_router", None):
             yield from _api_routes(inner.routes)
 
@@ -195,30 +329,51 @@ def board(client: TestClient, google: FakeGoogle, pia: User, launch: int) -> Boa
     )
 
 
+def board_id(board: Board) -> int:
+    return int(board.path.rsplit("/", 1)[1])
+
+
 def events(tenants: Tenants) -> list[tuple[str, int | None]]:
     return [
         (r[0], r[1]) for r in company_rows(tenants, "SELECT type, board_id FROM events ORDER BY id")
     ]
 
 
-def test_every_write_route_on_a_board_names_a_change_here(client: TestClient) -> None:
-    assert board_write_routes(client) == set(CHANGES)
+def test_every_write_route_on_a_board_names_its_changes_here(client: TestClient) -> None:
+    assert board_write_routes(client) == {(c.method, c.route) for c in CHANGES}
 
 
-@pytest.mark.parametrize("route", sorted(CHANGES), ids=lambda r: f"{r[0]} {r[1] or '/'}")
-def test_every_change_to_a_board_writes_one_event_on_that_board(
-    board: Board, tenants: Tenants, route: tuple[str, str]
+@pytest.mark.parametrize("change", CHANGES, ids=lambda c: f"{c.method} {c.route or '/'} {c.kind}")
+def test_every_change_to_a_board_writes_one_event_of_its_kind_on_that_board(
+    board: Board, tenants: Tenants, change: Change
 ) -> None:
-    method, _ = route
-    change = CHANGES[route]
     change.given(board)
     before = events(tenants)
 
-    got = write(board.client, method, change.path(board), change.body(board))
+    got = write(board.client, change.method, change.path(board), change.body(board))
 
     assert got.status_code < 300, got.text
-    added = events(tenants)[len(before) :]
-    assert len(added) == 1, added
     # A new board's event is on the new board; every other change is on this one.
-    on = got.json()["id"] if route == ("POST", "") else int(board.path.rsplit("/", 1)[1])
-    assert added[0][1] == on
+    on = got.json()["id"] if change.kind == "board.created" else board_id(board)
+    assert events(tenants)[len(before) :] == [(change.kind, on)]
+
+
+def test_a_request_that_makes_several_changes_writes_one_event_for_each(
+    board: Board, tenants: Tenants
+) -> None:
+    before = events(tenants)
+
+    got = write(
+        board.client,
+        "PATCH",
+        f"{board.path}/cards/{board.card}",
+        {"title": "Final brief", "done": True, "archived": True},
+    )
+
+    assert got.status_code == 200, got.text
+    on = board_id(board)
+    assert events(tenants)[len(before) :] == [
+        ("card.updated", on),
+        ("card.completed", on),
+        ("card.archived", on),
+    ]
